@@ -1,0 +1,2 @@
+# Player age limit at a new game: 50 -> 99 (made for CM Start Year; cmp bl,0x32 at 0x536850, byte 0x136852)
+00136852: 32 63

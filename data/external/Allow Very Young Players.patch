@@ -1,0 +1,2 @@
+# Player age limit at a new game: 14 -> 1 (from CM0102Patcher MiscPatches "AllowVeryYoungPlayers"; its second line 0013684F: 00 09 changes nothing in 3.9.68 and is left out)
+0013684D: 0E 01

@@ -1,0 +1,3 @@
+# Non-player age limits at a new game: 29-75 -> 20-90 (CM0102Patcher MiscPatches "AllowYoungAndOld")
+00137C72: 1D 14
+00137C76: 4B 5A

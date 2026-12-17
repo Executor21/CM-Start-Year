@@ -1,0 +1,106 @@
+'use strict';
+// node --test test/startyear.test.js
+// Needs the original cm0102.exe 3.9.68: set CM0102_EXE=<path> (else the exe tests are skipped).
+// test/fixtures/cm0102patcher-2.33-reference.txt holds, for every year 1950-2100 but 2001, the bytes that
+// CM0102Patcher 2.33's own YearChanger.ApplyYearChangeToExe (C#, run with .NET 8) writes into that exe.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const sy = require('../src/core/startyear');
+const PATCHES = require('../data/patches.json');
+const OTHER = require('./fixtures/other-patches.json');
+
+const exePath = process.env.CM0102_EXE;
+const EXE = exePath && fs.existsSync(exePath) ? new Uint8Array(fs.readFileSync(exePath)) : null;
+const skip = EXE ? false : 'set CM0102_EXE to the original cm0102.exe 3.9.68';
+
+function apply(buf, list) { for (const [o, h] of list) Buffer.from(h, 'hex').forEach((v, i) => { buf[o + i] = v; }); }
+function same(a, b) { return Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0; }
+function diff(a, b) { const out = []; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) out.push(i.toString(16) + ':' + b[i].toString(16).padStart(2, '0')); return out.join(','); }
+
+test('the exe is the original 3.9.68', { skip }, () => {
+  assert.strictEqual(crypto.createHash('sha256').update(EXE).digest('hex'), sy.PRISTINE_SHA256);
+  assert.deepStrictEqual(sy.inspect(EXE), { ok: true, year: 2001, dateShift: false, titles: { short: '01/02', long: '2001/02' }, size: EXE.length });
+});
+
+test('writeYear writes exactly what CM0102Patcher 2.33 writes, every year', { skip }, () => {
+  const ref = fs.readFileSync(path.join(__dirname, 'fixtures', 'cm0102patcher-2.33-reference.txt'), 'utf8').trim().split('\n');
+  assert.strictEqual(ref.length, 150);
+  for (const line of ref) {
+    const [y, size, d] = line.split(' ');
+    const b = Uint8Array.from(EXE);
+    sy.writeYear(b, Number(y));
+    assert.strictEqual(String(b.length), size);
+    assert.strictEqual(diff(EXE, b), d || '', 'year ' + y);
+  }
+});
+
+test('2001 on the original changes nothing', { skip }, () => {
+  const r = sy.setStartYear(EXE, 2001);
+  assert.strictEqual(r.changedBytes, 0);
+  assert.ok(same(r.bytes, EXE));
+});
+
+test('every year goes back to the original, and changes do not stack', { skip }, () => {
+  const direct = new Map();
+  for (let y = sy.MIN_YEAR; y <= sy.MAX_YEAR; y++) direct.set(y, sy.setStartYear(EXE, y).bytes);
+  // before 2001 the change also adds Tapani's space maker and Euro fix; those stay
+  const tapani = Uint8Array.from(EXE);
+  apply(tapani, PATCHES.tapanispacemaker);
+  apply(tapani, PATCHES.tapanieurofix);
+  for (let y = sy.MIN_YEAR; y <= sy.MAX_YEAR; y++) {
+    const b = direct.get(y);
+    assert.strictEqual(sy.currentYear(b), y);
+    assert.ok(same(sy.setStartYear(b, 2001).bytes, y < 2001 ? tapani : EXE), 'back from ' + y);
+  }
+  for (const from of [1950, 1989, 1991, 1993, 1994, 1997, 1999, 2000, 2003, 2012, 2019, 2025, 2100])
+    for (let to = sy.MIN_YEAR; to <= sy.MAX_YEAR; to++) {
+      const want = from < 2001 && to >= 2001 ? sy.setStartYear(tapani, to).bytes : direct.get(to);
+      assert.ok(same(sy.setStartYear(direct.get(from), to).bytes, want), from + ' -> ' + to);
+    }
+});
+
+test('season texts', { skip }, () => {
+  const b = sy.setStartYear(EXE, 2025).bytes;
+  assert.deepStrictEqual(sy.titles(b), { short: '25/26', long: '2025/26' });
+  const n = sy.setStartYear(EXE, 2025, { titles: false }).bytes;
+  assert.deepStrictEqual(sy.titles(n), { short: '01/02', long: '2001/02' });
+  assert.strictEqual(sy.currentYear(n), 2025);
+});
+
+test('an exe from CM0102Patcher with its date shift: the shift is taken out', { skip }, () => {
+  for (const y of [2005, 2012, 2025]) {
+    const b = Uint8Array.from(EXE);
+    sy.writeYear(b, y);                          // CM0102Patcher "new method": year ...
+    apply(b, PATCHES.datecalcpatch);             // ... plus the hooks that move the dates
+    apply(b, PATCHES.datecalcpatchjumps);
+    apply(b, PATCHES.comphistory_datecalcpatch);
+    assert.strictEqual(sy.inspect(b).dateShift, true);
+    const r = sy.setStartYear(b, 2010);
+    assert.strictEqual(r.removedDateShift, true);
+    assert.strictEqual(r.fromYear, y);
+    assert.strictEqual(sy.inspect(r.bytes).dateShift, false);
+    assert.ok(same(r.bytes, sy.setStartYear(EXE, 2010).bytes), 'from ' + y);
+    assert.ok(same(sy.setStartYear(b, 2001).bytes, EXE));
+  }
+});
+
+test('other patches in the same places are kept', { skip }, () => {
+  const b = Uint8Array.from(EXE);
+  const fixes = OTHER.bugfixes.filter(([o]) => o < EXE.length);   // the rest needs an expanded exe
+  assert.ok(fixes.length >= 5);
+  apply(b, fixes);
+  const withFix = Uint8Array.from(b);
+  const y = sy.setStartYear(b, 2010).bytes;
+  for (const [o, h] of fixes) assert.strictEqual(Buffer.from(y.subarray(o, o + h.length / 2)).toString('hex'), h);
+  assert.ok(same(sy.setStartYear(y, 2001).bytes, withFix));
+});
+
+test('refuses other files and years', { skip }, () => {
+  assert.throws(() => sy.setStartYear(new Uint8Array(100), 2010), /3\.9\.68/);
+  assert.throws(() => sy.setStartYear(EXE, 1949), /year/);
+  assert.throws(() => sy.setStartYear(EXE, 2101), /year/);
+  assert.deepStrictEqual(sy.inspect(new Uint8Array(10)), { ok: false });
+});

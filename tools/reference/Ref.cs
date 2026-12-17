@@ -1,0 +1,29 @@
+using System; using System.IO; using System.Collections.Generic; using System.Linq;
+namespace CM0102Patcher {
+  public class Patcher {
+    public class HexPatch { public HexPatch(int offset, string hex) { this.offset = offset; this.hex = hex; } public int offset; public string hex; }
+    public Dictionary<string, List<HexPatch>> patches = new Dictionary<string, List<HexPatch>> {
+            { "tapanispacemaker", new List<HexPatch> { new HexPatch(1235195, "355f"), new HexPatch(2111540, "81ec200200"), new HexPatch(2111546, "5355565751b9ec04000083c8ffbf78f19c"), new HexPatch(2111564, "f3ab6a1a59bf9c3cb600f3ab59a19423ae"), new HexPatch(2111582, "33db33f63bc3") } },
+            { "tapanieurofix", new List<HexPatch> { new HexPatch(1558169, "cd6508"), new HexPatch(1558308, "38"), new HexPatch(1558953, "38"), new HexPatch(1558999, "38"), new HexPatch(2105837, "83f80777078a8000226000c3b0007cfbb00fc3000103050a0c0e0f"), new HexPatch(2108112, "528b4424082b442410c1e00a8b5424142954240c29542418f76c2418f77c240cc1f80a034424105ac2140090528d044050c1f80c8bd0c1e20c52e8def6ffffc1e0045080c6105292c1f80ce8cdf6ffffc1e00450e8a7ffffff405ac30fb7868e0000"), new HexPatch(2108211, "e8c4ffffff03d081c62201"), new HexPatch(2108223, "00c390608b35a823ae008b0d5023ae005633d2e8d5ffffffe2f952e861a430005a5e33d29356e8c2ffffff583bd37ef5"), new HexPatch(2108272, "44241c61c39033c0538b1dbc23ae00395c240872126b056423ae006e03d833c0395c24087701405bc2040090608b0d28"), new HexPatch(2108321, "b60051ff742428e8539802003c02596a0058740b6a01ff742428e8d09902008944241c61c2040090909090608b54242c8b742428ad46468bfe8bca497e0ee80c00000075048366fa004a7fe861c3903907740583c706e2f7c39090e8cbffffff608b7c2424578b44242c6a10592bc87e0c6bc00603f833c0ab66abe2fb5e33d28b0ee31183c6064283fa107cf38954242861c39090e807ffffff8b4871e3f68b093b0d10fa9c0075ec6050e87f87f3ff5b8944241c618b7c24246a1059e88dffffff74d1"), new HexPatch(2108518, "06ebbc90666a0066ff7636ff7614e883ffffff66c74636100083c408e9"), new HexPatch(2108548, "9af7ff") } },
+            { "fixworldcuppre2000", new List<HexPatch> { new HexPatch(1235195, "355f"), new HexPatch(1301218, "c8"), new HexPatch(1558169, "cd6508"), new HexPatch(1558308, "38"), new HexPatch(1558953, "38"), new HexPatch(1558999, "38"), new HexPatch(1583179, "0a"), new HexPatch(1583182, "00"), new HexPatch(1583250, "00"), new HexPatch(1583253, "0a"), new HexPatch(1585499, "9090eb"), new HexPatch(2070945, "c9"), new HexPatch(2070972, "ca"), new HexPatch(2071732, "e4f2"), new HexPatch(2105837, "83f80777078a8000226000c3b0007cfbb00fc3000103050a0c0e0f"), new HexPatch(2108112, "528b4424082b442410c1e00a8b5424142954240c29542418f76c2418f77c240cc1f80a034424105ac2140090528d044050c1f80c8bd0c1e20c52e8def6ffffc1e0045080c6105292c1f80ce8cdf6ffffc1e00450e8a7ffffff405ac30fb7868e0000"), new HexPatch(2108211, "e8c4ffffff03d081c62201"), new HexPatch(2108223, "00c390608b35a823ae008b0d5023ae005633d2e8d5ffffffe2f952e861a430005a5e33d29356e8c2ffffff583bd37ef5"), new HexPatch(2108272, "44241c61c39033c0538b1dbc23ae00395c240872126b056423ae006e03d833c0395c24087701405bc2040090608b0d28"), new HexPatch(2108321, "b60051ff742428e8539802003c02596a0058740b6a01ff742428e8d09902008944241c61c2040090909090608b54242c8b742428ad46468bfe8bca497e0ee80c00000075048366fa004a7fe861c3903907740583c706e2f7c39090e8cbffffff608b7c2424578b44242c6a10592bc87e0c6bc00603f833c0ab66abe2fb5e33d28b0ee31183c6064283fa107cf38954242861c39090e807ffffff8b4871e3f68b093b0d10fa9c0075ec6050e87f87f3ff5b8944241c618b7c24246a1059e88dffffff74d1"), new HexPatch(2108518, "06ebbc90666a0066ff7636ff7614e883ffffff66c74636100083c408e9"), new HexPatch(2108548, "9af7ff"), new HexPatch(2111540, "81ec200200"), new HexPatch(2111546, "5355565751b9ec04000083c8ffbf78f19c"), new HexPatch(2111564, "f3ab6a1a59bf9c3cb600f3ab59a19423ae"), new HexPatch(2111582, "33db33f63bc3"), new HexPatch(5315661, "cc"), new HexPatch(5315720, "cc"), new HexPatch(5315748, "cc"), new HexPatch(5315768, "cc"), new HexPatch(5328550, "08"), new HexPatch(5328724, "08"), new HexPatch(5328917, "08"), new HexPatch(5334142, "08"), new HexPatch(5341916, "cc"), new HexPatch(5364670, "e97f0200"), new HexPatch(5364675, "90"), new HexPatch(5371020, "e9780100"), new HexPatch(5371025, "90"), new HexPatch(5374830, "cc"), new HexPatch(5383077, "e95d0200"), new HexPatch(5383082, "90"), new HexPatch(5419021, "9090"), new HexPatch(5431242, "e95e0700"), new HexPatch(5431247, "90"), new HexPatch(5433249, "9090909090"), new HexPatch(5434188, "e99e0400"), new HexPatch(5434193, "90"), new HexPatch(5435974, "909090909090"), new HexPatch(5436076, "9090909090"), new HexPatch(5446400, "eb"), new HexPatch(5499314, "9090"), new HexPatch(5499321, "9090") } },
+    };
+    public static byte[] HexStringToBytes(string h) { var b = new byte[h.Length/2]; for (int i=0;i<b.Length;i++) b[i]=Convert.ToByte(h.Substring(i*2,2),16); return b; }
+    public void ApplyPatch(Stream s, IEnumerable<HexPatch> p) { var bw = new BinaryWriter(s); foreach (var x in p) { bw.Seek(x.offset, SeekOrigin.Begin); bw.Write(HexStringToBytes(x.hex)); } bw.Flush(); }
+  }
+  public static class Program {
+    public static void Main(string[] args) {
+      var orig = File.ReadAllBytes(args[0]);
+      using (var o = new StreamWriter(args[1])) {
+        for (int y = 1950; y <= 2100; y++) {
+          if (y == 2001) continue;
+          var ms = new MemoryStream(); ms.Write(orig, 0, orig.Length);
+          new YearChanger().ApplyYearChangeToExe(ms, y);
+          var b = ms.ToArray();
+          var parts = new List<string>();
+          for (int i = 0; i < b.Length; i++) if (i >= orig.Length || b[i] != orig[i]) parts.Add(i.ToString("x") + ":" + b[i].ToString("x2"));
+          o.WriteLine(y + " " + b.Length + " " + string.Join(",", parts));
+        }
+      }
+    }
+  }
+}

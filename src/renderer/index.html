@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+<title>CM Start Year</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <section class="box">
+    <h2>Game exe</h2>
+    <div class="row">
+      <input id="exePath" type="text" readonly placeholder="Choose the game's cm0102.exe (version 3.9.68)">
+      <button id="bChoose" class="btn def">Choose...</button>
+    </div>
+    <div id="exeInfo" class="info"></div>
+  </section>
+
+  <section class="box">
+    <h2>Start year</h2>
+    <div class="row year">
+      <button id="bMinus" class="btn small" title="One year earlier">&minus;</button>
+      <input id="year" type="number" step="1">
+      <button id="bPlus" class="btn small" title="One year later">+</button>
+      <span id="season" class="season"></span>
+      <span class="grow"></span>
+      <button id="bReset" class="btn" title="Put the year field back to the original 2001">2001</button>
+    </div>
+    <label class="check"><input type="radio" name="mode" value="only" checked> <span><b>Only the start year.</b> No date is moved: a player born in 1976 stays born in 1976. The Data folder is not changed.</span></label>
+    <label class="check"><input type="radio" name="mode" value="patcher"> <span><b>As CM0102Patcher does it.</b> Dates of birth, contracts, histories and player_setup.cfg move with the year, so ages stay as in 2001. From 2002 on the exe moves them while the game loads (Data not changed); before 2001, or with an original SI database, the Data files are changed.</span></label>
+    <label class="check"><input type="radio" name="mode" value="data"> <span><b>Move only the Data dates</b> by <input id="dataYears" type="number" step="1" value="0" class="small-num"> years (minus = back). Dates of birth, referees, contracts, histories and player_setup.cfg move; the exe and its start year stay as they are.</span></label>
+    <label class="check"><input id="titles" type="checkbox" checked> <span>Also change the season in the window title and on the main menu (for example 2001/02 to 2010/11)</span></label>
+    <label class="check" id="cutRow"><input id="cutHistory" type="checkbox"> <span id="cutText">Before 2001: delete the history (club and nation competition winners, staff histories) of the years after the start year</span></label>
+    <div id="dataInfo" class="info small"></div>
+    <div id="ageInfo" class="info small"></div>
+  </section>
+
+  <section class="box">
+    <h2>CM0102Patcher options <button id="bSuggested" class="btn tiny" title="Tick what CM0102Patcher suggests for a new install">Suggested</button></h2>
+    <div class="row wrap">
+      <label class="inline">Game speed <select id="speed"></select></label>
+      <label class="inline">Currency inflation <input id="currency" type="number" step="0.1" min="0.1"></label>
+      <label class="inline">Screen resolution <select id="resolution"></select></label>
+    </div>
+    <label class="check" id="picRow"><input id="convertPictures" type="checkbox"> <span>Also resize the pictures in the Pictures folder to the new resolution (they are changed in place)</span></label>
+    <div id="options" class="grid"></div>
+    <label class="check"><input id="noCd" type="checkbox"> <span><b>NO-CD Need</b>: the game starts without the CD. This one cannot be taken out again (only by restoring the backup).</span></label>
+  </section>
+
+  <section class="box">
+    <h2>Extra patches</h2>
+    <div class="grid">
+      <label class="check"><input id="ext_assistantpick" type="checkbox"> <span>Assistant Pick IX Button</span></label>
+      <label class="check"><input id="ext_loadallcomps" type="checkbox"> <span>Load All Competitions</span></label>
+    </div>
+    <div class="row wrap">
+      <span class="muted">Find Player Search - School:</span>
+      <label class="inline"><input type="radio" name="school" value=""> none</label>
+      <label class="inline"><input type="radio" name="school" value="school19"> PA180U19</label>
+      <label class="inline"><input type="radio" name="school" value="school21"> PA180U21</label>
+    </div>
+    <div class="row wrap">
+      <span class="muted">Ages the game keeps at a new game (outside them it gives a new date of birth):</span>
+    </div>
+    <div class="grid">
+      <label class="check" title="Players: from 1 instead of 14"><input id="ext_veryyoung" type="checkbox"> <span>Allow Very Young Players (from 1, not 14)</span></label>
+      <label class="check" title="Players: up to 99 instead of 50"><input id="ext_veryold" type="checkbox"> <span>Allow Very Old Players (up to 99, not 50)</span></label>
+      <label class="check" title="Non-players: 20 to 90 instead of 29 to 75"><input id="ext_staffages" type="checkbox"> <span>Allow Young And Old Staff (20 to 90, not 29 to 75)</span></label>
+    </div>
+    <div id="extInfo" class="info small"></div>
+  </section>
+
+  <section class="box">
+    <div class="row">
+      <button id="bApply" class="btn def big" disabled>Apply</button>
+      <button id="bRevert" class="btn" disabled title="Show again what the exe has now">Undo my ticks</button>
+      <span class="grow"></span>
+      <button id="bBackup" class="btn" disabled title="Put back the exe as it was before the first change">Restore exe backup</button>
+    </div>
+    <div id="progress" class="muted"></div>
+    <div id="status" class="status"></div>
+  </section>
+</main>
+<div id="modal" class="hidden"><div class="dlg"><div id="modalBody"></div><div class="actions"><button id="modalOk" class="btn def">OK</button></div></div></div>
+<div id="ask" class="hidden"><div class="dlg ask"><div class="askHead"><span id="askIcon" class="askIcon"></span><span id="askMsg"></span></div><div id="askDetail" class="askDetail"></div><div id="askButtons" class="actions"></div></div></div>
+<script src="app.js"></script>
+</body>
+</html>
