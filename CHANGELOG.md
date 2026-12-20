@@ -1,0 +1,53 @@
+# Changelog — CM Start Year
+
+## 1.9.3
+- euro.cfg warning: a yellow line in the Data box when the Data folder has no `euro.cfg`. Not shown for a Bosman Edition exe.
+
+## 1.9.2
+- "Fix names" on a database that comes with its maker's exe first warns that names alone crash the game and offers "Make it from <that exe>". When the opened exe already has a maker's code (Saturn), the box says to use it as it is.
+
+## 1.9.1
+- Saturn and other databases with their own exe: when a database's own exe is next to yours, the names box offers "Make it from <that exe>" even if that exe looks for some names the database lacks.
+
+## 1.9.0
+- Patch check: finds patch code that would crash the game or does not suit the database (jumps into empty added code, Load All Competitions before 2001). Checked again on every exe the tool writes; such an exe is never written.
+
+## 1.8.0
+- The maker's code is read from the database's own exe: "Make it from <that exe>" makes your exe that exe with your patches on top.
+
+## 1.7.0
+- The exe of an old database can be made from yours (CM 65-66, 70-71, 77-78, 84-85; data/dbcode/).
+- "Fix names" changes only the places of missing names; the new names go in one block in the added 2 MB part.
+
+## 1.6.0
+- Patches fitted around other code (pieces moved to empty places, jumps corrected; bug fixes that meet other code are left out).
+
+## 1.5.0
+- A database's own exe: "Use ..." button when an exe next to the database has every name.
+- Guard: every change is tried on a copy and written only where the exe still has the original 3.9.68 bytes (data/pristine.json) or bytes the tool wrote itself; otherwise the option is greyed out or listed under "Not done".
+
+## 1.4.0
+- "Database names" box and "Fix names" dialog: the exe's key names are fixed against any database (index.cpp 5809). "Original names" restores.
+
+## 1.3.0
+- Extra patches Allow Very Young Players, Allow Very Old Players, Allow Young And Old Staff; the ages panel uses the ticked limits.
+
+## 1.2.3
+- Club count in the ages panel.
+
+## 1.2.2
+- In-app confirm dialogs.
+
+## 1.2.1
+- The screen counts large nations whose U21 side would have no players (the cause of virtual_staff..cpp 195 / match_eng..cpp 612).
+
+## 1.2.0
+- Mode "data" (exe untouched, Data dates moved by X, officials.dat too); "only" mode no longer touches Data. Nation history in whole 4-year steps. Age check on screen.
+
+## 1.1.0
+- Year mode "only" or "patcher" (dates move). History rows after the start year are deleted when the start year is before 2001.
+- All CM0102Patcher options (speed, currency, resolution, NO-CD, on/off list), writing only changed ones. Extra patches Assistant Pick IX, School PA180U19/U21, Load All Competitions.
+- Data/"CM Start Year.json" marker and Data backups.
+
+## 1.0.0
+- First version: changes only the start year in cm0102.exe (3.9.68); Data is never touched. Undo restores only bytes the tool wrote. Optional season texts.

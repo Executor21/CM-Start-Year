@@ -194,6 +194,7 @@ function update() {
   L.push('Data folder: dates are for a ' + (d.dataYear != null ? d.dataYear : '?') + ' start' + (d.dataYearFrom === 'guess' ? ' (guessed)' : '')
     + (Number.isFinite(last) ? '; history goes up to ' + last : '') + (d.originalDb ? '; original SI database' : '') + '.');
   if (d.missing && d.missing.length) L.push('<span class="warn">Missing: ' + esc(d.missing.join(', ')) + '</span>');
+  if (d.euroCfg === false && !EXE.bosman) L.push('<span class="warn">There is no euro.cfg in the Data folder. Each database comes with its own euro.cfg (the European competitions\' set-up); without it, or with the one of another database, a new game can stop at "Initialising game data". Copy the euro.cfg of this database into the Data folder. Some older databases are meant to be played without one.</span>');
   const p = valid ? dataPlan() : null;
   if (p) {
     const what = [];

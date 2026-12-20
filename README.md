@@ -1,4 +1,4 @@
-# CM Start Year 1.9.2
+# CM Start Year 1.9.3
 
 Start year and CM0102Patcher options for Championship Manager 01/02 (`cm0102.exe` 3.9.68). Windows, portable exe.
 
@@ -30,6 +30,9 @@ Each row stands in for one name only (the game gives a row to the first name it 
 Where the names go: the exe keeps all its own texts; only the 4-byte addresses that point at a name change. The new names are written in the place of the texts of the "index.cpp" error box (33 KB of `.data` that only that box uses; the box now says "database name"). Nothing is added to the exe, so the year change, CM0102Patcher and the patches work on it as before. **Original names** points every name back at the exe's own text. The first change backs up the exe as for the other changes.
 
 Checked: on 69 databases the game's own load (the original's load code run in the Unicorn emulator of the CM 01/02 Bosman Edition tests) shows no "index.cpp 5809" box after the suggestions are written, except CM 99-00, which has fewer colour and award rows than the exe needs (27 colours for 29, 390 awards for 417): rows have to be added to it first. Example: CM 70-71 v3 with the 1970 exe: 476 boxes before, 0 after (also without its own exe). Without the database's own exe, the suggestions are the names its maker chose for 3 of 4 names of the old databases (nations 100 %, awards 95 %, competitions 66 %, clubs 40 %) and 97 % for the Saturn patch databases.
+
+## euro.cfg warning (1.9.3)
+A yellow line in the Data box when the Data folder has no `euro.cfg` (the set-up of the European competitions; every database ships its own, and a missing or wrong one can stop a new game at "Initialising game data"). Not shown for a Bosman Edition exe.
 
 ## "Fix names" on a database with its maker's exe (1.9.2)
 When the database comes with its own exe (or is one of the old databases the tool carries), "Fix names"

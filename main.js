@@ -138,7 +138,7 @@ function describeData(exe, exeInfo) {
   if (!dd) return { folder: null };
   const files = {};
   for (const f of DATA_FILES) files[f] = findFile(dd, f);
-  const out = { folder: dd, missing: DATA_FILES.filter(f => !files[f]) };
+  const out = { folder: dd, missing: DATA_FILES.filter(f => !files[f]), euroCfg: !!findFile(dd, 'euro.cfg') };
   try {
     if (files['staff.dat']) {
       const fd = fs.openSync(files['staff.dat'], 'r'); const head = Buffer.alloc(64); fs.readSync(fd, head, 0, 64, 0); fs.closeSync(fd);
