@@ -205,5 +205,5 @@ function setExternal(buf, id, on) {
 module.exports = {
   P, EXPANDED_SIZE, hexBytes, matches, write, isExpanded, expand, findAll, isTapani,
   OPTIONS, optionState, setOption, SPEEDS, getSpeed, setSpeed, getCurrency, currencyApplied, setCurrency,
-  RESOLUTIONS, getResolution, setResolution, noCdState, applyNoCd, EXTERNAL, externalState, setExternal,
+  RESOLUTIONS, getResolution, setResolution, noCdState, applyNoCd, EXTERNAL, externalState, setExternal, NOCD_PATTERN, NOCD_DONE, RES, CURRENCY_AT, onList, MISC, miscOn,
 };

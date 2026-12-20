@@ -18,6 +18,15 @@
   </section>
 
   <section class="box">
+    <h2>Database names</h2>
+    <div id="namesInfo" class="info small"></div>
+    <div class="row">
+      <button id="bNames" class="btn" disabled title="Choose the rows of this database for the names the exe looks for">Fix names...</button>
+      <button id="bNamesOrig" class="btn" disabled title="Point the exe back at its own names">Original names</button>
+    </div>
+  </section>
+
+  <section class="box">
     <h2>Start year</h2>
     <div class="row year">
       <button id="bMinus" class="btn small" title="One year earlier">&minus;</button>
@@ -82,6 +91,20 @@
     <div id="status" class="status"></div>
   </section>
 </main>
+<div id="namesDlg" class="hidden"><div class="dlg wide">
+  <div class="askHead"><span class="askIcon">i</span><span>Database names</span></div>
+  <div id="namesHead" class="namesHead"></div>
+  <div class="row wrap">
+    <label class="inline">Show <select id="namesFilter"><option value="all">all missing names</option><option value="check">only those to check</option></select></label>
+    <label class="inline">Find <input id="namesFind" type="text" placeholder="a name"></label>
+    <span class="grow"></span>
+    <button id="namesReset" class="btn" title="Put back the suggestions of the tool">Use the suggestions</button>
+  </div>
+  <div class="namesTable"><table><thead><tr><th>Kind</th><th>The exe looks for</th><th>Row of this database to use</th><th>Why / other suggestions</th></tr></thead><tbody id="namesBody"></tbody></table></div>
+  <div id="namesLists"></div>
+  <div id="namesMsg" class="status"></div>
+  <div class="actions"><button id="namesWrite" class="btn def">Write the names to the exe</button><button id="namesCancel" class="btn">Cancel</button></div>
+</div></div>
 <div id="modal" class="hidden"><div class="dlg"><div id="modalBody"></div><div class="actions"><button id="modalOk" class="btn def">OK</button></div></div></div>
 <div id="ask" class="hidden"><div class="dlg ask"><div class="askHead"><span id="askIcon" class="askIcon"></span><span id="askMsg"></span></div><div id="askDetail" class="askDetail"></div><div id="askButtons" class="actions"></div></div></div>
 <script src="app.js"></script>

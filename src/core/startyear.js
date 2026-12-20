@@ -283,6 +283,6 @@ function setStartYear(input, year, { titles: doTitles = true, dateShift = false 
 
 module.exports = {
   BASE_YEAR, MIN_YEAR, MAX_YEAR, EXE_SIZE, PRISTINE_SHA256, START_YEAR, YEAR_SITES,
-  isV3968, currentYear, hasDateShift, addDateShift, nationStepCode, removeDateShift, undoYear, writeYear, writeTitles, titles,
-  inspect, setStartYear,
+  TITLE_SHORT, TITLE_LONG, isV3968, currentYear, hasDateShift, addDateShift, nationStepCode, removeDateShift, undoYear, writeYear, writeTitles, titles,
+  inspect, setStartYear, PATCHES, NATION_STEP_AT,
 };

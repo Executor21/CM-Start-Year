@@ -22,10 +22,15 @@ function renderExe() {
   if (!EXE.ok) { box.innerHTML = '<span class="err">' + esc(EXE.error || 'Cannot read this file.') + '</span>'; update(); return; }
   const L = [];
   L.push('<span class="k">Version</span><span class="ok">3.9.68</span>' + (EXE.original ? ' (untouched original)' : ' (patched)') + (EXE.tapani ? ' &middot; <span class="warn">Tapani patch found</span>' : ''));
-  L.push('<span class="k">Start year now</span><b>' + EXE.year + '</b> (' + esc(season(EXE.year)) + ')' + (EXE.dateShift ? ' &middot; with CM0102Patcher\'s date-shift code' : ''));
+  L.push('<span class="k">Start year now</span><b>' + EXE.year + '</b> (' + esc(season(EXE.year)) + ')' + (EXE.dateShift ? ' &middot; with CM0102Patcher\'s date-shift code' : '')
+    + (EXE.yearBlocked ? '<br><span class="k"></span><span class="warn">The year places of this exe hold other code (another patch or the maker of its database changed them): the start year stays ' + EXE.year + '.</span>' : ''));
   L.push('<span class="k">Season texts</span>' + esc(EXE.titles.long) + ' / ' + esc(EXE.titles.short));
   if (EXE.bosman) L.push('<span class="k">Bosman Edition</span><span class="warn">This exe belongs to CM 01-02 Bosman Edition, which only starts with the untouched exe. Bosman Edition has its own start year when you start a new game.</span>');
   L.push('<span class="k">Backup</span>' + (EXE.backup ? esc(EXE.backup.split(/[\\/]/).pop()) : 'none yet (made at the first change)'));
+  const pr = EXE.problems || [];
+  L.push('<span class="k">Patch check</span>' + (pr.length
+    ? pr.map(p => '<span class="' + (p.level === 'stop' ? 'err' : 'warn') + '">' + esc(p.text) + '</span>').join('<br><span class="k"></span>')
+    : '<span class="ok">no problem found</span> (no jump into missing code, no patch that does not suit this exe)'));
   box.innerHTML = L.join('<br>');
   fillForm();
 }
@@ -52,12 +57,21 @@ function fillForm() {
     cb.disabled = st.locked;
     lab.classList.toggle('locked', !!st.locked);
     const tag = lab.querySelector('.tag');
-    tag.textContent = st.locked ? (EXE.tapani && o.tapaniOff ? '(not with Tapani patch)' : '(needs the original exe)') : st.state === 'other' ? '(partly / other patch)' : '';
+    tag.textContent = st.fit === 'done' ? '(on, fitted around other code)' : st.locked ? (EXE.tapani && o.tapaniOff ? '(not with Tapani patch)' : st.foreign ? '(other code here)' : '(needs the original exe)')
+      : st.fit ? '(fitted around other code' + (st.fit !== 'fits' ? ': ' + st.fit : '') + ')' : st.state === 'other' ? '(partly / other patch)' : '';
+    lab.title = st.fit === 'done' ? 'On, fitted around other code. To take it out, use the backup of the exe.' : st.locked && st.foreign ? 'This exe has code here that another patch or the maker of its database changed, so the tool does not write this option.'
+      : st.fit ? 'Other code is where this option goes. The tool fits it around that code: ' + (st.fit !== 'fits' ? st.fit : 'nothing moved') + '. Your backup gives the exe back as it was.' : '';
   }
   $('noCd').checked = EXE.noCd.on; $('noCd').disabled = EXE.noCd.on;
-  for (const id of EXT_BOXES) $('ext_' + id).checked = EXE.externals[id] === 'on';
+  for (const id of EXT_BOXES) {
+    const cb = $('ext_' + id); cb.checked = EXE.externals[id] === 'on';
+    const blocked = !!(EXE.externalsBlocked && EXE.externalsBlocked[id]);
+    cb.disabled = blocked; const lab = cb.closest('label'); if (lab) { lab.classList.toggle('locked', blocked); lab.title = blocked ? 'This exe has other code in the places this patch writes.' : ''; }
+  }
   const sc = EXE.externals.school19 === 'on' ? 'school19' : EXE.externals.school21 === 'on' ? 'school21' : '';
   document.querySelector('input[name=school][value="' + sc + '"]').checked = true;
+  const schoolBlocked = !!(EXE.externalsBlocked && (EXE.externalsBlocked.school19 || EXE.externalsBlocked.school21));
+  document.querySelectorAll('input[name=school]').forEach(r => { r.disabled = schoolBlocked; });
   const other = Object.entries(EXE.externals).filter(([, s]) => s === 'other').map(([k]) => INFO.externals[k]);
   $('extInfo').innerHTML = other.length ? '<span class="warn">Other bytes are in the places of: ' + esc(other.join(', ')) + ' (another patch). Those cannot be added.</span>' : '';
   update();
@@ -157,7 +171,8 @@ function update() {
   $('bRevert').disabled = !usable;
   $('bBackup').disabled = !(EXE && EXE.backup);
   const dataMode = mode() === 'data';
-  $('year').disabled = dataMode; $('bMinus').disabled = dataMode; $('bPlus').disabled = dataMode;
+  const yearFixed = dataMode || !!(usable && EXE.yearBlocked);
+  $('year').disabled = yearFixed; $('bMinus').disabled = yearFixed; $('bPlus').disabled = yearFixed;
   $('dataYears').disabled = !dataMode;
   const sy0 = usable ? startYear() : y;
   const before = (valid || dataMode) && sy0 < INFO.base;
@@ -191,9 +206,175 @@ function update() {
   renderAges();
 }
 
+
+// ------------------------------------------------------------ database names
+let NAMES = null;     // names:analyse result
+const KIND = { club: 'Club', comp: 'Competition', nation: 'Nation', award: 'Award', colour: 'Colour', continent: 'Continent' };
+const SURE = new Set(['ref', 'same']);
+const CHECK = new Set(['near', 'guess']);
+async function loadNames() {
+  NAMES = null; renderNames();
+  if (!EXE || !EXE.ok || !EXE.data || !EXE.data.folder) return;
+  $('namesInfo').textContent = 'Checking the names of the database...';
+  const path = EXE.path;
+  const r = await window.api.analyseNames(path);
+  if (!EXE || EXE.path !== path) return;
+  NAMES = r; renderNames();
+}
+function renderNames() {
+  const box = $('namesInfo');
+  $('bNames').disabled = true; $('bNamesOrig').disabled = true;
+  if (!EXE || !EXE.ok) { box.innerHTML = ''; return; }
+  if (!EXE.data || !EXE.data.folder) { box.innerHTML = '<span class="warn">No Data folder next to this exe.</span>'; return; }
+  if (!NAMES) return;
+  if (!NAMES.ok) { box.innerHTML = '<span class="err">' + esc(NAMES.error) + '</span>'; return; }
+  const L = [];
+  if (!NAMES.readable) { box.innerHTML = '<span class="warn">The names in this exe cannot be read (it is not built like CM 3.9.68), so they cannot be checked or fixed.</span>'; return; }
+  if (!NAMES.missing) L.push('<span class="ok">The database has all ' + NAMES.total.toLocaleString() + ' names the exe looks for when the game loads.</span>');
+  else if (NAMES.makerExe && !(NAMES.own || []).length) L.push('<span class="warn"><b>This exe already has its maker\'s code</b></span> (another tool or the maker of a database changed the game\'s code, like Saturn\'s exe). '
+    + 'The tool reads ' + NAMES.missing.toLocaleString() + ' of ' + NAMES.total.toLocaleString() + ' names as missing, but that code may find them another way. <b>If this exe came with this database, use it as it is</b>: "Fix names" can make it crash. '
+    + 'To add your patches: rename it (for example "cm0102 saturn.exe"), put your own cm0102.exe in its place and open that one; then "Make it from cm0102 saturn.exe" appears here.');
+  else L.push('<span class="warn">The database has no row for ' + NAMES.missing.toLocaleString() + ' of the ' + NAMES.total.toLocaleString() + ' names the exe looks for.</span> The game would stop with "index.cpp 5809". "Fix names" writes the names of this database into the exe.');
+  // where the database's code can come from: its own exe next to it (as its maker has it now), else the
+  // changes the tool carries
+  // the database's own exe: the one whose names all fit, else any that comes with it (Saturn's exe looks for
+  // some names its database does not have and still is the exe the database works with)
+  const ownAll = (NAMES.missing || NAMES.ours) ? (NAMES.own || []) : [];
+  const ownFit = ownAll.filter(x => x.missing === 0).length ? ownAll.filter(x => x.missing === 0) : ownAll;
+  const sources = ownFit.length ? ownFit.map(x => ({ exe: x.path, label: x.name })) : (NAMES.dbcode || []).map(x => ({ id: x.id, label: x.title + ' (kept in the tool)' }));
+  const known = sources;
+  if (sources.length) {
+    L.push('<span class="warn"><b>This database needs its maker\'s code</b></span> (dates, competitions, rules of its time), not only its names. '
+      + 'The tool can make your exe the exe of this database: the maker\'s code, taken ' + (ownFit.length ? 'from the exe that comes with it' : 'from the changes the tool carries') + ', with your patches on top. '
+      + sources.map((x, i) => '<button class="makeDb" data-i="' + i + '">Make it from ' + esc(x.label) + '</button>').join(' ')
+      + '<br><span class="warn">"Fix names" alone gives this exe only the names: the game can still stop later (date..cpp, competitions) without the maker\'s code.</span>');
+  } else if (NAMES.missing && NAMES.restorable === false && (NAMES.dbcode || []).length === 0 && (NAMES.own || []).length) {
+    L.push('<span class="warn">This exe has changes the tool does not know, so it cannot build a database\'s exe from it.</span>');
+  } else if (NAMES.missing && !NAMES.makerExe) {
+    L.push('<span class="note">If this database came with its own exe (Saturn, the old databases), put that exe next to this one with another name (for example "' + esc('cm0102 maker.exe') + '"): the tool then makes your exe from it. "Fix names" alone is enough only for databases whose maker changed nothing but the data.</span>');
+  }
+  const fit = [];
+  if (fit.length) {
+    L.push('<span class="warn"><b>This database comes with its own exe</b>, made for it by its maker: ' + fit.map(x => esc(x.name) + ' (start year ' + x.year + ')').join(', ')
+      + '. Such exes often have much of the game\'s code changed too (dates, competitions), not only the names, so the game may need that exe even after "Fix names".</span> '
+      + fit.map((x, i) => '<button class="useOwn" data-i="' + i + '">Use ' + esc(x.name) + '</button>').join(' ')
+      + '<br>The patches below are then added to that exe only where it still has the original code.');
+  }
+  if (NAMES.refs.length) L.push('Exe of this database found: ' + esc(NAMES.refs.join(', ')) + ' (its names are used as suggestions).');
+  if (NAMES.written) L.push(NAMES.written.toLocaleString() + ' names of this exe differ from the original exe' + (NAMES.ours ? ' (written by this tool)' : '') + '.');
+  if (NAMES.area === 'unknown') L.push('<span class="warn">This exe has other changes where the tool writes the names (the texts of the "index.cpp" error box): names cannot be written into it.</span>');
+  const short = Object.entries(NAMES.short || {});
+  if (short.length) L.push('<span class="warn">This database has too few rows for every name: ' + esc(short.map(([t, x]) => x.rows + ' ' + KIND[t].toLowerCase() + ' names, the exe needs ' + x.need).join('; ')) + '. Add rows (for example with CM Database Tool) for the rest.</span>');
+  if (NAMES.notWritable) L.push('<span class="warn">' + NAMES.notWritable + ' names are in places another patch changed: those cannot be written.</span>');
+  if (NAMES.unknown) L.push('<span class="note">' + NAMES.unknown + ' names are in code another patch moved, so this exe does not look for them there: they are not checked.</span>');
+  box.innerHTML = L.join('<br>');
+  box.querySelectorAll('.makeDb').forEach(b => b.addEventListener('click', () => makeDbExe(known[Number(b.dataset.i)])));
+  box.querySelectorAll('.useOwn').forEach(b => b.addEventListener('click', () => loadExe(fit[Number(b.dataset.i)].path)));
+  $('bNames').disabled = !NAMES.missing || NAMES.area === 'unknown';
+  $('bNamesOrig').disabled = !NAMES.ours;
+}
+
+function rowSet(table) {
+  if (!NAMES._rows) NAMES._rows = {};
+  if (!NAMES._rows[table]) { const m = new Map(); for (const n of NAMES.rows[table]) if (!m.has(n.toLowerCase())) m.set(n.toLowerCase(), n); NAMES._rows[table] = m; }
+  return NAMES._rows[table];
+}
+const lower = (s) => s.replace(/[A-Z]/g, c => c.toLowerCase());
+function openNames() {
+  if (!NAMES || !NAMES.ok) return;
+  const sure = NAMES.slots.filter(s => s.pick && SURE.has(s.pick.how)).length;
+  const check = NAMES.slots.filter(s => !s.pick || CHECK.has(s.pick.how)).length;
+  $('namesHead').innerHTML = NAMES.missing.toLocaleString() + ' names the exe looks for are not in this database. For each one, choose the row of the database that takes its place (the game gives that row the rules of the old one: league size, promotions, cups).'
+    + '<br><span class="ok">Green</span>: the database\'s own exe or the same name written another way (' + sure + '). <span class="warn">Yellow</span>: a guess, check it (' + check + '). Others: the row in the same place of the list or with a similar name. A row can stand in for only one name.';
+  // one list of rows per kind for the inputs
+  const used = new Set(NAMES.slots.map(s => s.table));
+  $('namesLists').innerHTML = [...used].map(t => '<datalist id="dl_' + t + '">' + NAMES.rows[t].map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>').join('');
+  const body = $('namesBody');
+  body.innerHTML = NAMES.slots.map((s, k) => {
+    const how = s.pick ? s.pick.how : '';
+    const chips = s.options.filter(o => !s.pick || o.name !== s.pick.name).slice(0, 4).map(o => '<button class="chip" data-k="' + k + '" data-v="' + esc(o.name) + '" title="' + esc(NAMES.how[o.how]) + '">' + esc(o.name) + '</button>').join('');
+    return '<tr data-k="' + k + '" class="' + (SURE.has(how) ? 'sure' : CHECK.has(how) || !how ? 'check' : '') + '">'
+      + '<td>' + KIND[s.table] + '</td><td>' + esc(s.looks.join(' / ')) + (s.writable ? '' : ' <span class="warn">(cannot be written)</span>') + '</td>'
+      + '<td><input type="text" list="dl_' + s.table + '" value="' + esc(s.pick ? s.pick.name : '') + '"' + (s.writable ? '' : ' disabled') + '></td>'
+      + '<td><span class="why">' + esc(how ? NAMES.how[how] : 'no suggestion') + '</span><br>' + chips + '</td></tr>';
+  }).join('');
+  for (const c of body.querySelectorAll('.chip')) c.addEventListener('click', () => { const tr = c.closest('tr'); tr.querySelector('input').value = c.dataset.v; tr.querySelector('.why').textContent = 'your choice'; tr.className = ''; checkNames(); });
+  for (const i of body.querySelectorAll('input')) i.addEventListener('input', () => { const tr = i.closest('tr'); tr.querySelector('.why').textContent = 'your choice'; tr.className = ''; checkNames(); });
+  $('namesFilter').value = 'all'; $('namesFind').value = '';
+  filterNames(); checkNames();
+  $('namesDlg').classList.remove('hidden');
+}
+function filterNames() {
+  const f = $('namesFilter').value, q = lower($('namesFind').value.trim());
+  for (const tr of $('namesBody').children) {
+    const s = NAMES.slots[Number(tr.dataset.k)];
+    const val = tr.querySelector('input').value;
+    let show = f === 'all' || tr.classList.contains('check') || tr.classList.contains('bad');
+    if (q) show = show && (lower(s.looks.join(' ')).includes(q) || lower(val).includes(q));
+    tr.classList.toggle('hidden', !show);
+  }
+}
+// every name must be a row of the database that nothing else takes
+function checkNames() {
+  const picks = {}, seen = new Map(), bad = [];
+  for (const tr of $('namesBody').children) {
+    const s = NAMES.slots[Number(tr.dataset.k)];
+    const input = tr.querySelector('input');
+    if (input.disabled) continue;
+    const v = input.value.trim();
+    let why = '';
+    const row = v ? rowSet(s.table).get(v.toLowerCase()) : null;
+    if (!v && NAMES.short && NAMES.short[s.table]) { tr.classList.remove('bad'); tr.title = 'no row left: stays missing'; continue; }
+    if (!v) why = 'empty';
+    else if (!row) why = 'not a row of this database';
+    else if (NAMES.used[s.table].includes(lower(row))) why = 'already found for another name';
+    else { const key = s.table + '|' + lower(row); if (seen.has(key)) why = 'chosen twice'; else seen.set(key, s.i); }
+    tr.classList.toggle('bad', !!why);
+    tr.title = why;
+    if (why) bad.push(s.looks[0] + ': ' + why); else picks[s.i] = row;
+  }
+  const left = NAMES.slots.filter(s => !(s.i in picks)).length;
+  $('namesMsg').innerHTML = !bad.length && left ? '<span class="warn">' + left + ' names have no row left in this database and stay missing: the game still stops until rows are added for them.</span>' : bad.length ? '<span class="warn">' + bad.length + ' to fix (red): ' + esc(bad.slice(0, 3).join('; ')) + (bad.length > 3 ? '...' : '') + '</span>' : '';
+  $('namesWrite').disabled = bad.length > 0;
+  return bad.length ? null : picks;
+}
+async function writeNames() {
+  const picks = checkNames();
+  if (!picks) return;
+  $('namesWrite').disabled = true;
+  const r = await window.api.applyNames(EXE.path, picks, false);
+  if (r.make) { $('namesDlg').classList.add('hidden'); makeDbExe(r.make); return; }
+  if (r.canceled) { $('namesWrite').disabled = false; return; }
+  if (!r.ok) { $('namesMsg').innerHTML = '<span class="err">' + esc(r.error) + '</span>'; $('namesWrite').disabled = false; return; }
+  $('namesDlg').classList.add('hidden');
+  EXE = r.info; NAMES = r.names; renderExe(); renderNames();
+  status('<b>Done.</b> ' + Object.keys(picks).length.toLocaleString() + ' names of this database written into ' + esc(EXE.name) + '.'
+    + (NAMES.ok && NAMES.missing ? ' <span class="warn">Still missing: ' + NAMES.missing + ' (in code another patch or the maker of a database changed). The game will stop at them: this database probably needs its maker\'s exe (put it next to this one with another name and use "Make it from").</span>' : ' The database now has every name the exe looks for.')
+    + (r.backupMade ? '<br>Backup of the exe as it was: ' + esc(r.backupMade.split(/[\\/]/).pop()) : ''), 'ok');
+}
+async function originalNames() {
+  if (!EXE || !NAMES) return;
+  const r = await window.api.applyNames(EXE.path, null, true);
+  if (!r.ok) { status(esc(r.error), 'err'); return; }
+  EXE = r.info; NAMES = r.names; renderExe(); renderNames();
+  status('The exe looks for its own names again.', 'ok');
+}
+
 // ------------------------------------------------------------ actions
-async function loadExe(path) { EXE = path ? await window.api.describe(path) : null; status(''); renderExe(); }
-async function choose() { const r = await window.api.choose(); if (!r) return; EXE = r; status(''); renderExe(); }
+async function makeDbExe(src) {
+  if (!EXE) return;
+  status('Building the exe...');
+  const r = await window.api.makeDbExe(EXE.path, { exe: src.exe || null, id: src.id || null });
+  if (r.canceled) { status(''); return; }
+  if (!r.ok) { status(esc(r.error), 'err'); return; }
+  EXE = r.info; renderExe(); loadNames();
+  const L = ['<b>Done: ' + esc(EXE.name) + ' is now the exe of this database (the code of ' + esc(r.title) + ', with your patches).</b><ul>' + r.done.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>'];
+  if (r.skipped.length) L.push('<span class="warn">Not possible on it (the maker changed the same code):</span><ul>' + r.skipped.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>');
+  if (r.backupMade) L.push('Backup of the exe as it was: ' + esc(r.backupMade.split(/[\\/]/).pop()));
+  status(L.join('<br>'), 'ok');
+}
+async function loadExe(path) { EXE = path ? await window.api.describe(path) : null; status(''); renderExe(); loadNames(); }
+async function choose() { const r = await window.api.choose(); if (!r) return; EXE = r; status(''); renderExe(); loadNames(); }
 
 function request() {
   const options = {};
@@ -217,8 +398,11 @@ async function apply() {
   if (!r.ok) { status(esc(r.error), 'err'); update(); return; }
   EXE = r.info;
   renderExe();
-  if (r.same) { status('Nothing to change: the exe and the Data folder already are like this.', 'ok'); return; }
+  loadNames();
+  const skippedHtml = r.skipped && r.skipped.length ? '<span class="warn">Not done, because the exe has other code in those places (another patch or the maker of its database changed it):</span><ul>' + r.skipped.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '';
+  if (r.same) { status((skippedHtml || '') + 'Nothing to change: the exe and the Data folder already are like this.', skippedHtml ? 'warn' : 'ok'); return; }
   const L = ['<b>Done.</b><ul>' + r.done.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>'];
+  if (skippedHtml) L.push(skippedHtml);
   if (r.backupMade) L.push('Backup of the exe as it was: ' + esc(r.backupMade.split(/[\\/]/).pop()));
   if (r.dataBackup) L.push('Data files as they were: ' + esc(r.dataBackup));
   L.push('Start a new game. Saved games that began in another start year should be played with the exe they began with.');
@@ -230,7 +414,7 @@ async function restoreBackup() {
   const r = await window.api.restoreBackup(EXE.path);
   if (r.canceled) return;
   if (!r.ok) { status(esc(r.error), 'err'); return; }
-  EXE = r.info; renderExe();
+  EXE = r.info; renderExe(); loadNames();
   status('The exe backup was put back. Data files were not changed (their backups are in Data\\CM Start Year backup\\).', 'ok');
 }
 
@@ -273,7 +457,10 @@ function answerAsk(i) {
   $('ask').classList.add('hidden');
   window.api.answer(id, i);
 }
-document.addEventListener('keydown', (e) => { if (ASK && e.key === 'Escape') answerAsk(ASK.cancelId); });
+document.addEventListener('keydown', (e) => {
+  if (ASK && e.key === 'Escape') answerAsk(ASK.cancelId);
+  else if (e.key === 'Escape' && !$('namesDlg').classList.contains('hidden')) $('namesDlg').classList.add('hidden');
+});
 
 async function init() {
   window.api.onAsk(showAsk);
@@ -303,6 +490,13 @@ async function init() {
   $('bRevert').addEventListener('click', () => { fillForm(); status(''); });
   $('bSuggested').addEventListener('click', suggested);
   $('bBackup').addEventListener('click', restoreBackup);
+  $('bNames').addEventListener('click', openNames);
+  $('bNamesOrig').addEventListener('click', originalNames);
+  $('namesCancel').addEventListener('click', () => $('namesDlg').classList.add('hidden'));
+  $('namesWrite').addEventListener('click', writeNames);
+  $('namesFilter').addEventListener('change', filterNames);
+  $('namesFind').addEventListener('input', filterNames);
+  $('namesReset').addEventListener('click', openNames);
   window.api.onProgress((t) => { $('progress').textContent = t; });
   window.api.onMenu((a) => {
     if (a === 'open') choose();
@@ -311,7 +505,7 @@ async function init() {
     else if (a === 'themeLight') setTheme('light');
     else if (a === 'about') showModal('<b>CM Start Year ' + esc(INFO.version) + '</b><br>Start year and CM0102Patcher options for Championship Manager 01/02 (cm0102.exe 3.9.68).<br><br>'
       + 'The exe changes are those of CM0102Patcher by Nick (with work by Tapani, Saturn, xeno and the champman0102.co.uk community). '
-      + 'Extra patches: Assistant Pick IX, Find Player Search - School, Load All Competitions, Allow Very Young Players, Allow Young And Old (staff), by their authors (CM0102Patcher Misc Patches). Allow Very Old Players: this tool.<br><br>Code: MIT licence, Executor21.');
+      + 'Extra patches: Assistant Pick IX, Find Player Search - School, Load All Competitions, Allow Very Young Players, Allow Young And Old (staff), by their authors (CM0102Patcher Misc Patches). Allow Very Old Players: this tool.<br>Database names: the list of names the game looks up comes from CM Database Tool (made with the key table of the CM 01/02 Bosman Edition source).<br><br>Code: MIT licence, Executor21.');
   });
   if (s.exe) await loadExe(s.exe);
   update();

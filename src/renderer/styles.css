@@ -60,3 +60,24 @@ label.check.disabled { opacity:.55; }
 .askIcon.warning { background:var(--warn); }
 .askDetail { white-space:pre-line; color:var(--text); max-height:55vh; overflow:auto; line-height:1.5; }
 .dlg.ask .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+#namesDlg { position:fixed; inset:0; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; z-index:9; }
+#namesDlg.hidden { display:none; }
+.dlg.wide { width:min(1180px, 96vw); max-width:none; height:92vh; display:flex; flex-direction:column; }
+.namesHead { line-height:1.5; margin-bottom:4px; }
+.namesTable { flex:1; overflow:auto; border:1px solid var(--line); margin:6px 0; }
+.namesTable table { border-collapse:collapse; width:100%; }
+.namesTable th { position:sticky; top:0; background:var(--panel); text-align:left; font-weight:600; padding:4px 6px; border-bottom:1px solid var(--line); color:var(--muted); }
+.namesTable td { padding:3px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+.namesTable td input { width:100%; }
+.namesTable tr.sure td:first-child { border-left:3px solid var(--ok); }
+.namesTable tr.check td:first-child { border-left:3px solid var(--warn); }
+.namesTable tr.bad td:first-child { border-left:3px solid var(--err); }
+.namesTable tr.bad input { border-color:var(--err); }
+.namesTable .why { color:var(--muted); font-size:12px; }
+.chip { display:inline-block; margin:2px 4px 0 0; padding:0 6px; border:1px solid var(--btnLine); border-radius:8px; background:var(--btn); color:var(--text); font-size:11px; cursor:default; }
+.chip:hover { border-color:var(--accent); }
+.namesTable tr.hidden { display:none; }
+.namesTable table { table-layout:fixed; }
+.namesTable th:nth-child(1) { width:92px; }
+.namesTable th:nth-child(2) { width:30%; }
+.namesTable th:nth-child(3) { width:30%; }

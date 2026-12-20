@@ -2,21 +2,67 @@
 // What the tool reads from an exe, and the exe part of one "Apply". Pure functions.
 const sy = require('./startyear');
 const pt = require('./patcher');
+const guard = require('./guard');
+const fit = require('./fit');
+const check = require('./check');
+const withText = (list) => list.map(p => ({ ...p, text: check.describe(p) }));
+
+// true when changing the start year would write over code the tool does not know
+function yearBlocked(buf, year, own) {
+  const other = year === 2002 ? 2003 : 2002;
+  return guard.foreign(buf, sy.setStartYear(buf, other, { titles: false }).bytes, own).length > 0;
+}
+
+function sameBytes(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
 
 function describeExe(buf) {
   const base = sy.inspect(buf);
   if (!base.ok) return base;
   const tapani = pt.isTapani(buf);
   const options = {};
+  const own = guard.owned(buf);
   for (const o of pt.OPTIONS) {
     const state = pt.optionState(buf, o);
-    options[o.id] = { state, locked: !!((tapani && o.tapaniOff) || (o.needOriginal && state === 'other')) };
+    let locked = !!((tapani && o.tapaniOff) || (o.needOriginal && state === 'other'));
+    // a change that would write over code the tool does not know (another patch, a database's maker)
+    let foreign = false;
+    if (!locked) foreign = guard.foreign(buf, pt.setOption(Uint8Array.from(buf), o, state !== 'on'), own).length > 0;
+    // switching it on can still work when its pieces can be fitted around that code
+    let fitted = null;
+    let shownState = state;
+    if (foreign && state !== 'on') {
+      const r = fit.fitOption(buf, o);
+      if (!r.error) {
+        fitted = fit.describeFit(r) || 'fits';
+        // already fitted in an earlier run: it is on (only the backup takes it out again)
+        if (sameBytes(r.bytes, buf)) { shownState = 'on'; fitted = 'done'; locked = true; }
+      }
+    }
+    if (foreign && !fitted) locked = true;
+    options[o.id] = { state: shownState, locked, foreign, fit: fitted };
   }
   const externals = {};
-  for (const id of Object.keys(pt.EXTERNAL)) externals[id] = pt.externalState(buf, id);
+  const externalsBlocked = {};
+  for (const id of Object.keys(pt.EXTERNAL)) {
+    externals[id] = pt.externalState(buf, id);
+    externalsBlocked[id] = externals[id] === 'other' ||
+      guard.foreign(buf, pt.setExternal(Uint8Array.from(buf), id, externals[id] !== 'on'), own).length > 0;
+    if (externalsBlocked[id] && externals[id] !== 'on') {
+      const r = fit.fitExternal(buf, id);
+      if (!r.error) { if (sameBytes(r.bytes, buf)) externals[id] = 'on'; else externalsBlocked[id] = false; }
+    }
+  }
   const res = pt.getResolution(buf);
+  const yb = base.year >= sy.MIN_YEAR && base.year <= sy.MAX_YEAR ? yearBlocked(buf, base.year, own) : true;
+  // code of a database's maker (or another tool) where the tool's patches go
+  const makerCode = yb || Object.values(options).some(o => o.foreign) || Object.values(externalsBlocked).some(Boolean);
   return {
-    ...base, nationStep: sy.nationStepCode(buf), tapani, expanded: pt.isExpanded(buf), options, externals,
+    ...base, nationStep: sy.nationStepCode(buf), tapani, expanded: pt.isExpanded(buf), options, externals, externalsBlocked,
+    yearBlocked: yb, makerCode, problems: withText(check.checkExe(buf, { year: base.year, makerCode })),
     speed: pt.getSpeed(buf), currency: pt.getCurrency(buf), currencyPatched: pt.currencyApplied(buf),
     resolution: res, noCd: pt.noCdState(buf),
   };
@@ -24,12 +70,29 @@ function describeExe(buf) {
 
 // req: { year, yearMode: 'only' | 'patcher', titles, originalDb, options: {id: bool}, speed, currency,
 //        resolution: 'WxH', noCd: bool, externals: {id: bool}, school: '' | 'school19' | 'school21' }
-// Only what differs from the exe is written. Returns { bytes, done: [text], dataShiftCode: bool }.
+// Only what differs from the exe is written. Each change is first tried on a copy: if it would write
+// over bytes that are neither the original 3.9.68 bytes nor the tool's own (code that another patch or
+// a database's maker changed), it is left out and named in `skipped`.
+// Returns { bytes, done: [text], skipped: [text], problems: [{ level: 'stop' | 'warn', text }] }.
 function patchExe(input, req) {
   const before = describeExe(input);
   if (!before.ok) throw new Error('This is not cm0102.exe 3.9.68.');
   let buf = Uint8Array.from(input);
-  const done = [];
+  const done = [], skipped = [];
+  const step = (label, fn) => {
+    const next = fn(Uint8Array.from(buf)) ;
+    if (guard.foreign(buf, next).length) { skipped.push(label); return false; }
+    buf = next; done.push(label); return true;
+  };
+  // a patch fitted around other code (pieces moved, a fix left out): replaces the skipped entry
+  const fitStep = (label, fn) => {
+    const r = fn();
+    if (r.error) return false;
+    skipped.splice(skipped.indexOf(label), 1);
+    buf = r.bytes; const how = fit.describeFit(r);
+    done.push(label + (how ? ' (fitted around other code: ' + how + ')' : ' (fitted around other code)'));
+    return true;
+  };
 
   // start year
   if (req.year != null) {
@@ -38,10 +101,11 @@ function patchExe(input, req) {
     const y = String(req.year), n = String(req.year + 1);
     const titlesSame = !req.titles || (before.titles.short === y.slice(2) + '/' + n.slice(2) && before.titles.long === y + '/' + n.slice(2));
     if (!yearSame || !titlesSame) {
-      const r = sy.setStartYear(buf, req.year, { titles: req.titles, dateShift: wantShift });
-      buf = r.bytes;
-      done.push('Start year ' + req.year + '/' + String(req.year + 1).slice(2) + (wantShift ? ' with CM0102Patcher\'s date-shift code' : ''));
-      if (r.removedDateShift) done.push('CM0102Patcher\'s date-shift code taken out');
+      let removed = false;
+      const ok = step('Start year ' + req.year + '/' + String(req.year + 1).slice(2) + (wantShift ? ' with CM0102Patcher\'s date-shift code' : ''), (b) => {
+        const r = sy.setStartYear(b, req.year, { titles: req.titles, dateShift: wantShift }); removed = r.removedDateShift; return r.bytes;
+      });
+      if (ok && removed) done.push('CM0102Patcher\'s date-shift code taken out');
     }
   }
 
@@ -52,21 +116,19 @@ function patchExe(input, req) {
     const st = before.options[o.id];
     if (st.locked) continue;
     if ((st.state === 'on') === want) continue;
-    buf = pt.setOption(buf, o, want);
-    done.push((want ? 'On: ' : 'Off: ') + o.label);
+    if (!step((want ? 'On: ' : 'Off: ') + o.label, (b) => pt.setOption(b, o, want)) && want) fitStep('On: ' + o.label, () => fit.fitOption(buf, o));
   }
 
-  if (req.speed && req.speed !== before.speed) { pt.setSpeed(buf, req.speed); done.push('Game speed ' + (pt.SPEEDS.find(s => s.value === req.speed) || { label: req.speed }).label); }
-  if (req.currency != null && req.currency > 0 && (before.currencyPatched ? req.currency !== before.currency : req.currency !== 1)) {
-    pt.setCurrency(buf, req.currency); done.push('Currency inflation x' + req.currency);
-  }
+  if (req.speed && req.speed !== before.speed)
+    step('Game speed ' + (pt.SPEEDS.find(s => s.value === req.speed) || { label: req.speed }).label, (b) => { pt.setSpeed(b, req.speed); return b; });
+  if (req.currency != null && req.currency > 0 && (before.currencyPatched ? req.currency !== before.currency : req.currency !== 1))
+    step('Currency inflation x' + req.currency, (b) => { pt.setCurrency(b, req.currency); return b; });
   if (req.resolution) {
     const [w, h] = req.resolution.split('x').map(Number);
-    if (w !== before.resolution.width || h !== before.resolution.height) {
-      pt.setResolution(buf, w, h); done.push('Screen resolution ' + w + ' x ' + h);
-    }
+    if (w !== before.resolution.width || h !== before.resolution.height)
+      step('Screen resolution ' + w + ' x ' + h, (b) => { pt.setResolution(b, w, h); return b; });
   }
-  if (req.noCd && !before.noCd.on) { const n = pt.applyNoCd(buf); done.push('No CD needed (' + n + ' checks)'); }
+  if (req.noCd && !before.noCd.on) { let n = 0; step('No CD needed', (b) => { n = pt.applyNoCd(b); return b; }) && (done[done.length - 1] += ' (' + n + ' checks)'); }
 
   // third-party patches
   const ext = { ...(req.externals || {}) };
@@ -78,11 +140,14 @@ function patchExe(input, req) {
     const st = pt.externalState(buf, id);
     if (want && st === 'on') continue;
     if (!want && st !== 'on') continue;
-    if (want && st === 'other') throw new Error(pt.EXTERNAL[id].label + ': the exe has other bytes in the places this patch changes (another patch is there). It was not applied.');
-    buf = pt.setExternal(buf, id, want);
-    done.push((want ? 'On: ' : 'Off: ') + pt.EXTERNAL[id].label);
+    if (want && st === 'other') { skipped.push('On: ' + pt.EXTERNAL[id].label); continue; }
+    if (!step((want ? 'On: ' : 'Off: ') + pt.EXTERNAL[id].label, (b) => pt.setExternal(b, id, want)) && want) fitStep('On: ' + pt.EXTERNAL[id].label, () => fit.fitExternal(buf, id));
   }
-  return { bytes: buf, done };
+  // patch check: what this write would bring that the exe did not have (a jump into nothing, a patch
+  // that does not suit the database)
+  const problems = withText(check.newProblems(input, buf,
+    { year: before.year, makerCode: before.makerCode }, { year: req.year != null ? req.year : before.year, makerCode: before.makerCode }));
+  return { bytes: buf, done, skipped, problems };
 }
 
 // CM0102Patcher's suggested options for an exe it has never patched.

@@ -8,6 +8,8 @@ const pt = require('./src/core/patcher');
 const plan = require('./src/core/plan');
 const ds = require('./src/core/datashift');
 const rgn = require('./src/core/rgn');
+const dbn = require('./src/core/dbnames');
+const dbc = require('./src/core/dbcode');
 
 const APP_NAME = 'CM Start Year';
 app.setName(APP_NAME);
@@ -156,6 +158,8 @@ function describeData(exe, exeInfo) {
   }
   return out;
 }
+
+function sha256(b) { return crypto.createHash('sha256').update(b).digest('hex'); }
 
 function describe(exe) {
   let buf;
@@ -333,6 +337,8 @@ ipcMain.handle('exe:apply', async (_e, req) => {
   const year = Number(req.year);
   if (!Number.isInteger(year) || year < sy.MIN_YEAR || year > sy.MAX_YEAR) return { ok: false, error: 'Choose a year from ' + sy.MIN_YEAR + ' to ' + sy.MAX_YEAR + '.' };
   req.year = year;
+  if (req.yearMode !== 'data' && year !== info.year && info.yearBlocked)
+    return { ok: false, error: 'The start year of this exe cannot be changed: its year places hold code that another patch or the maker of a database changed. Keep the year at ' + info.year + ' (or use "Move only the Data dates").' };
   try {
     progress('Working out the changes...');
     const exeBuf = fs.readFileSync(exe);
@@ -345,9 +351,21 @@ ipcMain.handle('exe:apply', async (_e, req) => {
     }
     const exeChanged = Buffer.compare(Buffer.from(ex.bytes.buffer, ex.bytes.byteOffset, ex.bytes.length), exeBuf) !== 0;
     const done = [...ex.done, ...data.done, ...pics.done];
-    if (!exeChanged && !data.writes.length && !pics.writes.length && !pics.pictures.length) return { ok: true, same: true, info: describe(exe), done };
+    if (!exeChanged && !data.writes.length && !pics.writes.length && !pics.pictures.length) return { ok: true, same: true, info: describe(exe), done, skipped: ex.skipped };
 
     progress('');
+    // patch check: never write an exe that would crash; ask about patches that do not suit the database
+    const stops = ex.problems.filter(p => p.level === 'stop'), warns = ex.problems.filter(p => p.level !== 'stop');
+    if (exeChanged && stops.length)
+      return { ok: false, error: 'Patch check: these changes would leave code that crashes the game, so nothing was written.\n\n' + stops.map(p => p.text).join('\n') };
+    if (exeChanged && warns.length) {
+      const r = await ask({
+        type: 'warning', buttons: ['Write it anyway', 'Cancel'], defaultId: 1, cancelId: 1, title: APP_NAME,
+        message: 'Patch check: this may cause a problem in the game.',
+        detail: warns.map(p => p.text).join('\n\n') + '\n\nYou can untick it and press Apply again.',
+      });
+      if (r.response !== 0) return { ok: false, canceled: true };
+    }
     if (info.bosman && exeChanged) {
       const r = await ask({
         type: 'warning', buttons: ['Change it anyway', 'Cancel'], defaultId: 1, cancelId: 1, title: APP_NAME,
@@ -401,7 +419,7 @@ ipcMain.handle('exe:apply', async (_e, req) => {
     }
     if (exeChanged) { progress('Writing ' + path.basename(exe) + '...'); writeFileSafe(exe, ex.bytes); }
     progress('');
-    return { ok: true, backupMade, dataBackup, info: describe(exe), done };
+    return { ok: true, backupMade, dataBackup, info: describe(exe), done, skipped: ex.skipped };
   } catch (e) {
     progress('');
     return { ok: false, error: friendly(e) };
@@ -423,6 +441,146 @@ ipcMain.handle('exe:restoreBackup', async (_e, exe) => {
   } catch (e) {
     return { ok: false, error: friendly(e) };
   }
+});
+
+// ---------------------------------------------------------------- database names
+// Other game exes of the same database (its maker's exe, e.g. "CM 197071 Fast.exe"): their names are
+// the best suggestions. Exes of 5 to 40 MB in the game folder and the Data folder, not this one.
+function databaseExes(exe) {
+  const out = [];
+  const dirs = [path.dirname(exe), dataDir(exe)].filter(Boolean);
+  const self = path.resolve(exe).toLowerCase();
+  for (const d of dirs) {
+    let list = [];
+    try { list = fs.readdirSync(d); } catch (e) { continue; }
+    for (const f of list) {
+      if (!/\.exe$/i.test(f)) continue;
+      const full = path.join(d, f);
+      if (path.resolve(full).toLowerCase() === self) continue;
+      let st; try { st = fs.statSync(full); } catch (e) { continue; }
+      if (st.size < 5e6 || st.size > 40e6) continue;
+      const bytes = u8(fs.readFileSync(full));
+      const xn = dbn.exeNames(bytes);
+      if (!xn.readable || xn.ours) continue;   // not one this tool wrote names into
+      out.push({ name: f, path: full, bytes });
+    }
+  }
+  return out;
+}
+
+function analyseNames(exe) {
+  const dd = dataDir(exe);
+  if (!dd) return { ok: false, error: 'No Data folder next to this exe.' };
+  try {
+    const buf = u8(fs.readFileSync(exe));
+    const db = dbn.readDatabase(dd);
+    const exes = databaseExes(exe);
+    const a = dbn.analyse(buf, db, exes);
+    // the database's own exes: those that have every name of the database were made for it
+    const own = exes.map(r => { const x = dbn.analyse(r.bytes, db, []); return { name: r.name, path: r.path, missing: x.missing, year: sy.currentYear(r.bytes) }; });
+    // exes of old databases that the tool can build: the one whose names all fit this database
+    const dbcode = [];
+    let restorable = false;
+    if (a.missing || a.ours) {
+      const orig = dbc.restoreOriginal(buf);
+      restorable = sha256(orig) === sy.PRISTINE_SHA256;
+      if (restorable) for (const p of dbc.list()) if (dbn.analyse(dbc.build(orig, p.id), db, []).missing === 0) dbcode.push(p);
+    }
+    const written = dbn.exeNames(buf).slots.filter(s => s.changed).length;
+    // this exe already holds code the tool does not know (a database's maker, e.g. Saturn's exe): the names
+    // it seems to miss may be found another way by that code, and writing names into it can break it
+    const makerExe = !a.ours && plan.describeExe(buf).makerCode;
+    return {
+      ok: true, own, makerExe, dbcode, restorable, readable: a.readable, total: a.total, missing: a.missing, notWritable: a.notWritable, unknown: a.unknown, refs: a.refs, ours: a.ours, written, short: a.short,
+      area: dbn.areaState(buf),
+      slots: a.slots.filter(s => !s.ok && s.dup == null).map(s => ({ i: s.i, table: s.table, label: s.label, looks: s.now.length ? s.now : s.original,
+        original: s.original[0], writable: s.writable, pick: s.pick || null, options: s.options })),
+      rows: a.rows, used: a.used, how: dbn.HOW,
+    };
+  } catch (e) { return { ok: false, error: friendly(e) }; }
+}
+
+ipcMain.handle('names:analyse', (_e, exe) => analyseNames(exe));
+// picks: { slot index: database row name }
+ipcMain.handle('names:apply', async (_e, exe, picks, restore) => {
+  try {
+    const buf = u8(fs.readFileSync(exe));
+    let names = picks || {};
+    if (restore) { names = {}; dbn.exeNames(buf).slots.forEach(s => { names[s.i] = s.original[0]; }); }
+    else {
+      // a database that comes with its maker's exe (Saturn, the old databases) needs the maker's code too:
+      // with only the names fixed the game stops (Saturn: date..cpp 114, CM 70-71: date..cpp 121)
+      const a = analyseNames(exe);
+      const src = a.ok ? ((a.own || []).length ? { exe: a.own.slice().sort((x, y) => x.missing - y.missing)[0].path, label: a.own.slice().sort((x, y) => x.missing - y.missing)[0].name }
+        : (a.dbcode || []).length ? { id: a.dbcode[0].id, label: a.dbcode[0].title + ' (kept in the tool)' } : null) : null;
+      if (!src && a.ok && a.makerExe) {
+        const q = await ask({ type: 'warning', title: APP_NAME,
+          message: 'This exe already has its maker\'s code.',
+          detail: 'Another tool or the maker of a database changed the game\'s code in this exe (Saturn\'s exe, for example). '
+            + 'If it came with this database it already works with it as it is: writing names into it can make the game crash.\n\n'
+            + 'To put your patches on it, rename it (for example "cm0102 saturn.exe"), put your own cm0102.exe in its place, open that one and use "Make it from".',
+          buttons: ['Fix names anyway', 'Cancel'], defaultId: 1, cancelId: 1 });
+        if (q.response !== 0) return { ok: false, canceled: true };
+      }
+      if (src) {
+        const q = await ask({ type: 'warning', title: APP_NAME,
+          message: 'This database needs its maker\'s code, not only its names.',
+          detail: 'It comes with its own exe (' + src.label + '). Its maker changed the game\'s code as well (dates, competitions). '
+            + 'With only the names fixed the game crashes or stops (Saturn: date..cpp 114, CM 70-71: date..cpp 121).\n\n'
+            + '"Make it from ' + src.label + '" makes your exe from the maker\'s code with your patches on top.',
+          buttons: ['Make it from ' + src.label, 'Fix names anyway', 'Cancel'], defaultId: 0, cancelId: 2 });
+        if (q.response === 0) return { ok: false, make: src };
+        if (q.response !== 1) return { ok: false, canceled: true };
+      }
+    }
+    const r = dbn.writeNames(buf, names);
+    const backup = exe + BACKUP_SUFFIX;
+    let backupMade = null;
+    if (!fs.existsSync(backup)) { fs.copyFileSync(exe, backup); backupMade = backup; }
+    writeFileSafe(exe, r.bytes);
+    return { ok: true, backupMade, names: analyseNames(exe), info: describe(exe) };
+  } catch (e) { return { ok: false, error: friendly(e) }; }
+});
+
+// The exe of an old database, built from the user's exe (set back to the original) with the user's patches.
+// The exe of a database made from the user's exe: from the exe that comes with the database (its maker's
+// code as it is now), or else from the changes the tool carries; then the user's patches on top.
+// src: { exe: path of the database's own exe } or { id: stored changes }
+ipcMain.handle('dbcode:make', async (_e, exe, src) => {
+  try {
+    const buf = u8(fs.readFileSync(exe));
+    const user = plan.describeExe(buf);
+    let base, title, from;
+    if (src.exe) {
+      base = dbc.fromMakerExe(u8(fs.readFileSync(src.exe)));
+      if (!sy.isV3968(base)) return { ok: false, error: path.basename(src.exe) + ' is not a cm0102.exe 3.9.68 build.' };
+      title = path.basename(src.exe); from = path.basename(src.exe);
+    } else {
+      const p = dbc.load(src.id);
+      const orig = dbc.restoreOriginal(buf);
+      if (sha256(orig) !== sy.PRISTINE_SHA256) return { ok: false, error: 'This exe has changes the tool does not know, so the original exe cannot be got back from it. Choose the untouched cm0102.exe 3.9.68 (or its backup) and try again.' };
+      base = dbc.build(orig, src.id);
+      if (sha256(base) !== p.sha256) return { ok: false, error: 'Building the exe of ' + p.title + ' did not give the maker\'s exe.' };
+      title = p.title; from = p.from + ' (kept in the tool)';
+    }
+    const r = dbc.withUserPatches(base, user);
+    const stops = r.problems.filter(p => p.level === 'stop');
+    if (stops.length) return { ok: false, error: 'Patch check: the exe made this way would crash the game, so nothing was written.\n\n' + stops.map(p => p.text).join('\n') };
+    const warns = r.problems.filter(p => p.level !== 'stop').map(p => p.text);
+    const q = await ask({ type: 'question', message: 'Make ' + path.basename(exe) + ' the exe of this database?',
+      detail: 'The code of ' + from + ' (the database\'s maker), with your patches on top:\n\n'
+        + (r.done.length ? r.done.join('\n') : '(no patches)') + (r.skipped.length ? '\n\nNot possible on it (the maker changed the same code):\n' + r.skipped.join('\n') : '')
+        + (r.leftOut.length ? '\n\nLeft out (patch check, not for this database):\n' + r.leftOut.join('\n') : '')
+        + (warns.length ? '\n\nPatch check:\n' + warns.join('\n') : '')
+        + '\n\nStart year ' + sy.currentYear(base) + ' (the maker\'s). A backup of the exe as it is now is kept.',
+      buttons: ['Make it', 'Cancel'], defaultId: 0, cancelId: 1 });
+    if (q.response !== 0) return { ok: true, canceled: true };
+    const backup = exe + BACKUP_SUFFIX;
+    let backupMade = null;
+    if (!fs.existsSync(backup)) { fs.copyFileSync(exe, backup); backupMade = backup; }
+    writeFileSafe(exe, r.bytes);
+    return { ok: true, title, done: r.done, skipped: [...r.skipped, ...r.leftOut], backupMade, info: describe(exe) };
+  } catch (e) { return { ok: false, error: friendly(e) }; }
 });
 
 app.whenReady().then(createWindow);
