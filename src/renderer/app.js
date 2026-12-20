@@ -504,9 +504,9 @@ async function init() {
     else if (a === 'openFolder') { if (EXE) window.api.openFolder(EXE.path); }
     else if (a === 'themeDark') setTheme('dark');
     else if (a === 'themeLight') setTheme('light');
-    else if (a === 'about') showModal('<b>CM Start Year ' + esc(INFO.version) + '</b><br>Start year and CM0102Patcher options for Championship Manager 01/02 (cm0102.exe 3.9.68).<br><br>'
+    else if (a === 'about') showModal('<b>CM Start Year</b><br>Version ' + esc(INFO.version) + '<br><br>Start year and CM0102Patcher options for Championship Manager 01/02 (cm0102.exe 3.9.68).<br><br>'
       + 'The exe changes are those of CM0102Patcher by Nick (with work by Tapani, Saturn, xeno and the champman0102.co.uk community). '
-      + 'Extra patches: Assistant Pick IX, Find Player Search - School, Load All Competitions, Allow Very Young Players, Allow Young And Old (staff), by their authors (CM0102Patcher Misc Patches). Allow Very Old Players: this tool.<br>Database names: the list of names the game looks up comes from CM Database Tool (made with the key table of the CM 01/02 Bosman Edition source).<br><br>Code: MIT licence, Executor21.');
+      + 'Extra patches: Assistant Pick IX, Find Player Search - School, Load All Competitions, Allow Very Young Players, Allow Young And Old (staff), by their authors (CM0102Patcher Misc Patches). Allow Very Old Players: this tool.<br>Database names: the list of names the game looks up comes from CM Database Tool (made with the key table of the CM 01/02 Bosman Edition source).<br><br>Free and open source software (MIT license): everyone can take the code.<br><a href="https://github.com/Executor21/CM-Start-Year" target="_blank">github.com/Executor21/CM-Start-Year</a><br><br>\u00a9 2026 Executor21');
   });
   if (s.exe) await loadExe(s.exe);
   update();

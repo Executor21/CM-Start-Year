@@ -1,5 +1,9 @@
 # Changelog — CM Start Year
 
+## 2.0
+- **One look for all the tools.** The same About window everywhere (name, version, short description, free and open source note with a link to the repository, and `© 2026 Executor21` last). Every label, button and heading starts each word with a capital letter, menus included.
+- Links in About open in the browser. Rounded version number (2.0).
+
 ## 1.9.3
 - euro.cfg warning: a yellow line in the Data box when the Data folder has no `euro.cfg`. Not shown for a Bosman Edition exe.
 

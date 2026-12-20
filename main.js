@@ -30,14 +30,14 @@ const send = (action) => { if (win && !win.isDestroyed()) win.webContents.send('
 function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: '&File', submenu: [
-      { label: '&Open cm0102.exe...', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
-      { label: 'Open the game &folder', click: () => send('openFolder') },
+      { label: '&Open cm0102.exe…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
+      { label: 'Open The Game &Folder', click: () => send('openFolder') },
       { type: 'separator' },
       { label: 'E&xit', click: () => app.quit() },
     ] },
     { label: '&View', submenu: [
-      { label: '&Dark theme', click: () => send('themeDark') },
-      { label: '&Light theme', click: () => send('themeLight') },
+      { label: '&Dark Theme', click: () => send('themeDark') },
+      { label: '&Light Theme', click: () => send('themeLight') },
     ] },
     { label: '&Help', submenu: [
       { label: '&About ' + APP_NAME, click: () => send('about') },
@@ -56,7 +56,7 @@ function createWindow() {
   if (s.maximized) win.maximize();
   buildMenu();
   win.loadFile(path.join(__dirname, 'src', 'renderer', 'index.html'));
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/github\.com\/Executor21\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('close', () => {
     const cur = readSettings();
@@ -302,7 +302,7 @@ function planPictures(exe, width, height, convertPictures) {
 ipcMain.handle('settings:get', () => readSettings());
 ipcMain.handle('settings:set', (_e, p) => patchSettings(p));
 ipcMain.handle('app:info', () => ({
-  version: app.getVersion(), min: sy.MIN_YEAR, max: sy.MAX_YEAR, base: sy.BASE_YEAR,
+  version: app.getVersion().replace(/\.0$/, ''), min: sy.MIN_YEAR, max: sy.MAX_YEAR, base: sy.BASE_YEAR,
   options: pt.OPTIONS.map(o => ({ id: o.id, label: o.label, tapaniOff: !!o.tapaniOff })),
   speeds: pt.SPEEDS, resolutions: pt.RESOLUTIONS.map(([w, h]) => w + 'x' + h),
   externals: Object.fromEntries(Object.entries(pt.EXTERNAL).map(([k, v]) => [k, v.label])),
