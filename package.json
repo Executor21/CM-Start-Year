@@ -12,7 +12,8 @@
     "names": "node tools/build-names.js",
     "data": "node tools/build-original.js",
     "dist": "electron-builder --win portable --x64",
-    "dist:x32": "electron-builder --win portable --ia32"
+    "dist:x32": "electron-builder --win portable --ia32",
+    "dist:win7": "electron-builder --win portable --x64 --ia32 -c.electronVersion=22.3.27"
   },
   "devDependencies": {
     "electron": "^33.2.1",
