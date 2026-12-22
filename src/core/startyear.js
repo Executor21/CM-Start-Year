@@ -89,10 +89,12 @@ function hasDateShift(buf) {
 const NATION_STEP_AT = 0x566f29;
 const NATION_STEP_PATCHER = [0x66, 0xf7, 0xc2, 0x01, 0x00, 0x74, 0x00, 0x66, 0x42];
 const NATION_STEP_TOOL = [0x66, 0x83, 0xe2, 0xfc, 0x90, 0x90, 0x90, 0x90, 0x90];
-function addDateShift(buf, asPatcher = false) {
+// keepHistory: the competition history hook is left out, so club and nation competition histories stay in their real years.
+function addDateShift(buf, asPatcher = false, keepHistory = false) {
   const w = writer(buf);
   w.patch(PATCHES.datecalcpatch);
   w.patch(PATCHES.datecalcpatchjumps);
+  if (keepHistory) return;
   w.patch(PATCHES.comphistory_datecalcpatch);
   if (!asPatcher && NATION_STEP_PATCHER.every((b, i) => buf[NATION_STEP_AT + i] === b))
     w.put(NATION_STEP_AT, NATION_STEP_TOOL);
@@ -256,14 +258,14 @@ function inspect(buf) {
   const ok = isV3968(buf);
   if (!ok) return { ok: false };
   const shift = hasDateShift(buf);
-  return { ok: true, year: currentYear(buf), dateShift: shift.any, titles: titles(buf), size: buf.length };
+  return { ok: true, year: currentYear(buf), dateShift: shift.any, keepHistory: shift.any && !shift.history, titles: titles(buf), size: buf.length };
 }
 
 // Change the start year. Returns the new file contents (the input is not changed).
 // 2001 gives back the original bytes of every year site.
 // dateShift: also add CM0102Patcher's date-shift code (its "new method", for 2002 to 2100): the game then
 // moves dates of birth, contracts and histories by (year - 2001) while it loads the database.
-function setStartYear(input, year, { titles: doTitles = true, dateShift = false } = {}) {
+function setStartYear(input, year, { titles: doTitles = true, dateShift = false, keepHistory = false } = {}) {
   if (!isV3968(input)) throw new Error('This is not cm0102.exe 3.9.68.');
   if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) throw new Error('The year must be from ' + MIN_YEAR + ' to ' + MAX_YEAR + '.');
   const buf = Uint8Array.from(input);
@@ -273,7 +275,7 @@ function setStartYear(input, year, { titles: doTitles = true, dateShift = false 
   if (year !== BASE_YEAR) writeYear(buf, year);
   if (dateShift) {
     if (year < 2001) throw new Error('The date-shift code only works from 2001 on.');
-    if (year !== BASE_YEAR) addDateShift(buf);
+    if (year !== BASE_YEAR) addDateShift(buf, false, keepHistory);
   }
   if (doTitles) writeTitles(buf, year);
   let changed = 0;

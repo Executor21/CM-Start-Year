@@ -229,8 +229,9 @@ function planData(info, req) {
   else if (req.yearMode === 'patcher') target = (year < sy.BASE_YEAR || d.originalDb) ? year : sy.BASE_YEAR;
   else target = now;                         // only the start year: the Data dates stay
   const shift = target - now;
-  const cut = req.cutHistory && year < sy.BASE_YEAR;
-  if (!shift && !cut) { out.dataYear = target; return out; }
+  const cut = !!req.cutHistory;
+  const compBy = req.yearMode === 'comp' ? (Number(req.compYears) || 0) : 0;   // "Move only the competition history dates"
+  if (!shift && !cut && !compBy) { out.dataYear = target; return out; }
   if (d.missing.length) throw new Error('The Data folder lacks ' + d.missing.join(', ') + ', so its dates cannot be changed.');
   const file = (n) => findFile(d.folder, n);
   const cur = {};
@@ -242,16 +243,35 @@ function planData(info, req) {
     cur['player_setup.cfg'] = ds.shiftPlayerSetup(cur['player_setup.cfg'], shift);
     // nation rows: whole 4-year cycles counted from 2001, so moving there and back gives the same file
     const ns = ds.nationStep(target - sy.BASE_YEAR) - ds.nationStep(now - sy.BASE_YEAR);
-    for (const h of ds.HISTORY) cur[h.file] = ds.shiftHistory(cur[h.file], h, shift, false, ns);
-    ['staff.dat', 'player_setup.cfg', ...ds.HISTORY.map(h => h.file)].forEach(n => changed.add(n));
+    for (const h of ds.HISTORY) {
+      if (req.keepHistory && ds.COMP_HISTORY.includes(h.file)) continue;   // competition histories stay in their real years
+      cur[h.file] = ds.shiftHistory(cur[h.file], h, shift, false, ns);
+    }
+    ['staff.dat', 'player_setup.cfg', ...ds.HISTORY.map(h => h.file).filter(f => !(req.keepHistory && ds.COMP_HISTORY.includes(f)))].forEach(n => changed.add(n));
     const off = file('officials.dat');
     if (off) { cur['officials.dat'] = ds.shiftOfficials(u8(fs.readFileSync(off)), shift); changed.add('officials.dat'); }
-    out.done.push('Data: dates of people' + (off ? ', referees' : '') + ', contracts, player_setup.cfg, club and staff histories moved by ' + (shift > 0 ? '+' : '') + shift
-      + ' years, nation competition history by ' + (ns > 0 ? '+' : '') + ns + ' (whole 4-year cycles); the Data dates are now for a ' + target + ' start');
+    out.done.push('Data: dates of people' + (off ? ', referees' : '') + ', contracts, player_setup.cfg, ' + (req.keepHistory ? 'player career histories' : 'club and staff histories') + ' moved by ' + (shift > 0 ? '+' : '') + shift
+      + ' years' + (req.keepHistory ? ', competition histories kept in their real years' : ', nation competition history by ' + (ns > 0 ? '+' : '') + ns + ' (whole 4-year cycles)') + '; the Data dates are now for a ' + target + ' start');
+  }
+  if (compBy) {
+    progress('Moving the competition history by ' + compBy + ' years...');
+    const ns = ds.nationStep(compBy);
+    for (const n of ds.COMP_HISTORY) {
+      const spec = ds.HISTORY.find(h => h.file === n);
+      cur[n] = ds.shiftHistory(cur[n], spec, compBy, false, n === 'nation_comp_history.dat' ? ns : null);
+      changed.add(n);
+    }
+    out.done.push('Data: only the competition histories (club, nation, staff) moved by ' + (compBy > 0 ? '+' : '') + compBy + ' years (nation competitions by ' + (ns > 0 ? '+' : '') + ns + ', whole 4-year cycles); people, contracts and player career histories stay');
   }
   if (cut) {
     progress('Deleting history after ' + year + '...');
     const from = year + 1;
+    const hookOn = req.yearMode === 'patcher' ? (year > sy.BASE_YEAR && !d.originalDb) : req.yearMode === 'only' ? false : !!info.dateShift;
+    const keepComp = req.yearMode === 'patcher' ? !!req.keepHistory : !!info.keepHistory;
+    const L = hookOn ? year - sy.BASE_YEAR : 0;
+    const hookShift = (name) => name === 'staff_history.dat' ? L
+      : name === 'staff_comp_history.dat' || keepComp ? 0
+      : name === 'nation_comp_history.dat' ? ds.nationStep(L) : L;
     const index = Uint8Array.from(cur['index.dat']);
     const parts = [];
     let nextId = 0;
@@ -259,7 +279,9 @@ function planData(info, req) {
       const spec = ds.HISTORY.find(h => h.file === name);
       // club and nation competition histories are one list in the game: nation ids follow club ids
       const first = name === 'nation_comp_history.dat' ? nextId : 0;
-      const r = ds.cutHistory(cur[name], spec, from, first);
+      // years the game adds again while it loads (CM0102Patcher's date-shift code in the exe), so that the rows
+      // that END UP after the start year are the ones deleted
+      const r = ds.cutHistory(cur[name], spec, from - hookShift(name), first);
       if (name === 'club_comp_history.dat') nextId = r.kept;
       if (r.removed) {
         cur[name] = r.bytes; changed.add(name);
@@ -329,6 +351,11 @@ ipcMain.handle('exe:apply', async (_e, req) => {
   const exe = req.exe;
   const info = describe(exe);
   if (!info.ok) return { ok: false, error: info.error };
+  if (req.yearMode === 'comp') {
+    const n = Number(req.compYears);
+    if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 200) return { ok: false, error: 'Choose how many years to move the competition history: a whole number, not 0.' };
+    req.year = info.year;
+  }
   if (req.yearMode === 'data') {
     const n = Number(req.dataYears);
     if (!Number.isInteger(n) || n === 0 || Math.abs(n) > 60) return { ok: false, error: 'Choose how many years to move the dates: a whole number, not 0, at most 60 either way.' };
@@ -337,12 +364,12 @@ ipcMain.handle('exe:apply', async (_e, req) => {
   const year = Number(req.year);
   if (!Number.isInteger(year) || year < sy.MIN_YEAR || year > sy.MAX_YEAR) return { ok: false, error: 'Choose a year from ' + sy.MIN_YEAR + ' to ' + sy.MAX_YEAR + '.' };
   req.year = year;
-  if (req.yearMode !== 'data' && year !== info.year && info.yearBlocked)
+  if (req.yearMode !== 'data' && req.yearMode !== 'comp' && year !== info.year && info.yearBlocked)
     return { ok: false, error: 'The start year of this exe cannot be changed: its year places hold code that another patch or the maker of a database changed. Keep the year at ' + info.year + ' (or use "Move only the Data dates").' };
   try {
     progress('Working out the changes...');
     const exeBuf = fs.readFileSync(exe);
-    const ex = plan.patchExe(u8(exeBuf), { ...req, year: req.yearMode === 'data' ? null : req.year, originalDb: !!info.data.originalDb });
+    const ex = plan.patchExe(u8(exeBuf), { ...req, year: req.yearMode === 'data' || req.yearMode === 'comp' ? null : req.year, originalDb: !!info.data.originalDb });
     const data = planData(info, req);
     let pics = { writes: [], done: [], pictures: [] };
     if (req.resolution) {

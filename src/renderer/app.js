@@ -50,6 +50,7 @@ function fillForm() {
   if (!$('resolution').value) { const o = document.createElement('option'); o.value = res; o.textContent = res.replace('x', ' x '); $('resolution').appendChild(o); $('resolution').value = res; }
   $('convertPictures').checked = false;
   $('cutHistory').checked = false;
+  $('keepHistory').checked = !!EXE.keepHistory;
   for (const o of INFO.options) {
     const st = EXE.options[o.id];
     const cb = $('opt_' + o.id), lab = cb.closest('label');
@@ -79,11 +80,11 @@ function fillForm() {
 
 // ------------------------------------------------------------ what the Data folder will get
 // the start year of the exe after Apply
-function startYear() { return mode() === 'data' && EXE && EXE.ok ? EXE.year : yearValue(); }
+function startYear() { return (mode() === 'data' || mode() === 'comp') && EXE && EXE.ok ? EXE.year : yearValue(); }
 // the year the game moves the dates by while it loads (CM0102Patcher's date-shift code), after Apply
 function loadShift() {
   if (!EXE || !EXE.ok) return 0;
-  if (mode() === 'data') return EXE.dateShift ? EXE.year - INFO.base : 0;
+  if (mode() === 'data' || mode() === 'comp') return EXE.dateShift ? EXE.year - INFO.base : 0;
   const y = yearValue();
   return mode() === 'patcher' && y > INFO.base && !(EXE.data && EXE.data.originalDb) ? y - INFO.base : 0;
 }
@@ -97,10 +98,10 @@ function dataPlan() {
   if (mode() === 'data') target = now + (Number($('dataYears').value) || 0);
   else if (mode() === 'patcher') target = (y < INFO.base || d.originalDb) ? y : INFO.base;
   else target = now;
-  const shift = target - now;
+  const shift = mode() === 'comp' ? 0 : target - now;
   // history rows after the start year (after the move of the dates)
   const last = d.lastYears ? Math.max(...Object.values(d.lastYears).filter(Number.isFinite)) : -Infinity;
-  const cut = $('cutHistory').checked && y < INFO.base && last + shift > y;
+  const cut = $('cutHistory').checked;
   return { d, target, shift, cut };
 }
 
@@ -167,20 +168,22 @@ function update() {
   const valid = INFO && y >= INFO.min && y <= INFO.max;
   $('season').textContent = valid ? season(y) : '';
   const usable = EXE && EXE.ok;
-  $('bApply').disabled = !(usable && (mode() === 'data' ? Number.isInteger(Number($('dataYears').value)) && Number($('dataYears').value) !== 0 : valid));
+  $('bApply').disabled = !(usable && (mode() === 'data' ? Number.isInteger(Number($('dataYears').value)) && Number($('dataYears').value) !== 0 : mode() === 'comp' ? Number.isInteger(Number($('compYears').value)) && Number($('compYears').value) !== 0 : valid));
   $('bRevert').disabled = !usable;
   $('bBackup').disabled = !(EXE && EXE.backup);
-  const dataMode = mode() === 'data';
+  const dataMode = mode() === 'data' || mode() === 'comp';
   const yearFixed = dataMode || !!(usable && EXE.yearBlocked);
   $('year').disabled = yearFixed; $('bMinus').disabled = yearFixed; $('bPlus').disabled = yearFixed;
-  $('dataYears').disabled = !dataMode;
+  $('dataYears').disabled = mode() !== 'data';
+  $('compYears').disabled = mode() !== 'comp';
   const sy0 = usable ? startYear() : y;
-  const before = (valid || dataMode) && sy0 < INFO.base;
+  const before = valid || dataMode;
+  $('keepHistory').disabled = mode() === 'only' || mode() === 'comp';
   $('cutHistory').disabled = !before;
   $('cutRow').classList.toggle('disabled', !before);
   $('cutText').textContent = before
-    ? 'Delete the history of ' + (sy0 + 1) + ' and later (club and nation competition winners, staff histories). Winners up to ' + sy0 + ' stay.'
-    : 'Before 2001: delete the history of the years after the start year (only for a start year before 2001)';
+    ? 'Delete The History Of ' + (sy0 + 1) + ' And Later (club and nation competition winners, staff histories). Winners up to ' + sy0 + ' stay.'
+    : 'Delete The History Of The Years After The Start Year';
   const res = $('resolution').value;
   $('picRow').classList.toggle('disabled', res === '800x600');
   $('convertPictures').disabled = res === '800x600';
@@ -199,6 +202,7 @@ function update() {
   if (p) {
     const what = [];
     if (p.shift) what.push('dates moved by ' + (p.shift > 0 ? '+' : '') + p.shift + ' years (to a ' + p.target + ' start)');
+    if (mode() === 'comp') what.push('competition histories moved by ' + (Number($('compYears').value) > 0 ? '+' : '') + Number($('compYears').value) + ' years');
     if (p.cut) what.push('history from ' + (startYear() + 1) + ' on deleted');
     L.push(what.length ? '<b>Apply will change the Data files:</b> ' + what.join(', ') + '. They are copied to Data\\CM Start Year backup\\ first.' : 'Apply will not change the Data files.');
   }
@@ -383,7 +387,7 @@ function request() {
   const externals = {};
   for (const id of EXT_BOXES) externals[id] = $('ext_' + id).checked;
   return {
-    exe: EXE.path, year: yearValue(), yearMode: mode(), dataYears: Number($('dataYears').value), titles: $('titles').checked, cutHistory: $('cutHistory').checked && !$('cutHistory').disabled,
+    exe: EXE.path, year: yearValue(), yearMode: mode(), dataYears: Number($('dataYears').value), compYears: Number($('compYears').value), titles: $('titles').checked, cutHistory: $('cutHistory').checked && !$('cutHistory').disabled, keepHistory: $('keepHistory').checked && !$('keepHistory').disabled,
     options, speed: Number($('speed').value), currency: Number($('currency').value) || null, resolution: $('resolution').value,
     convertPictures: $('convertPictures').checked && !$('convertPictures').disabled, noCd: $('noCd').checked, externals, school: school(),
   };
@@ -484,7 +488,8 @@ async function init() {
   $('bReset').addEventListener('click', () => { $('year').value = INFO.base; update(); });
   $('year').addEventListener('input', update);
   $('dataYears').addEventListener('input', update);
-  for (const id of ['cutHistory', 'resolution', 'ext_veryyoung', 'ext_veryold', 'ext_staffages']) $(id).addEventListener('change', update);
+  $('compYears').addEventListener('input', update);
+  for (const id of ['compYears', 'dataYears', 'keepHistory', 'cutHistory', 'resolution', 'ext_veryyoung', 'ext_veryold', 'ext_staffages']) $(id).addEventListener('change', update);
   for (const r of document.querySelectorAll('input[name=mode]')) r.addEventListener('change', update);
   $('titles').addEventListener('change', () => window.api.setSettings({ titles: $('titles').checked }));
   $('bApply').addEventListener('click', apply);

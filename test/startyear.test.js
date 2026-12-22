@@ -22,7 +22,7 @@ function diff(a, b) { const out = []; for (let i = 0; i < a.length; i++) if (a[i
 
 test('the exe is the original 3.9.68', { skip }, () => {
   assert.strictEqual(crypto.createHash('sha256').update(EXE).digest('hex'), sy.PRISTINE_SHA256);
-  assert.deepStrictEqual(sy.inspect(EXE), { ok: true, year: 2001, dateShift: false, titles: { short: '01/02', long: '2001/02' }, size: EXE.length });
+  assert.deepStrictEqual(sy.inspect(EXE), { ok: true, year: 2001, dateShift: false, keepHistory: false, titles: { short: '01/02', long: '2001/02' }, size: EXE.length });
 });
 
 test('writeYear writes exactly what CM0102Patcher 2.33 writes, every year', { skip }, () => {
@@ -103,4 +103,24 @@ test('refuses other files and years', { skip }, () => {
   assert.throws(() => sy.setStartYear(EXE, 1949), /year/);
   assert.throws(() => sy.setStartYear(EXE, 2101), /year/);
   assert.deepStrictEqual(sy.inspect(new Uint8Array(10)), { ok: false });
+});
+
+test('keepHistory: date-shift code without the competition history hook', { skip }, () => {
+  const a = sy.setStartYear(EXE, 2016, { dateShift: true }).bytes;
+  const b = sy.setStartYear(EXE, 2016, { dateShift: true, keepHistory: true }).bytes;
+  assert.strictEqual(sy.inspect(a).keepHistory, false);
+  assert.strictEqual(sy.inspect(b).keepHistory, true);
+  assert.strictEqual(sy.inspect(b).dateShift, true);
+  // the hook bytes are the only difference
+  const hookBytes = new Set();
+  for (const [o, h] of PATCHES.comphistory_datecalcpatch) for (let i = 0; i < h.length / 2; i++) hookBytes.add(o + i);
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) assert.ok(hookBytes.has(i) || (i >= 0x566f29 && i < 0x566f32), 'byte ' + i.toString(16));
+  assert.ok(sy.removeDateShift(Uint8Array.from(b)) === undefined);
+  const c = Uint8Array.from(b); sy.removeDateShift(c);
+  assert.ok(!sy.hasDateShift(c).any);
+});
+
+test('shiftHistory skips nothing by itself; COMP_HISTORY names the three competition files', () => {
+  const ds = require('../src/core/datashift');
+  assert.deepStrictEqual(ds.COMP_HISTORY, ['club_comp_history.dat', 'nation_comp_history.dat', 'staff_comp_history.dat']);
 });

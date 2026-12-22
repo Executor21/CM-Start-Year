@@ -1,5 +1,12 @@
 # Changelog — CM Start Year
 
+## 2.2
+- **Delete The History** now works for any start year, not only before 2001. It deletes the rows that end up after the start year, counting what the exe's date-shift code adds while the game loads (so a 2016 start with kept or shifted history deletes the right rows).
+- **Move Only The Competition History Dates** by N years (minus = back): a new mode that moves only the club, nation and staff competition histories in the Data folder; people, contracts, player career histories and the exe stay. Nation competitions move in whole 4-year cycles.
+
+## 2.1
+- **Keep The Years Of Competition History.** New tick box for "As CM0102Patcher Does It" and "Move Only The Data Dates": the winners of leagues, cups and awards (club, nation and staff competition histories) stay in their real years instead of moving with the start year, so a 2016 start no longer shows winners up to 2030. From 2002 on the exe is made without CM0102Patcher's competition-history hook (the tick shows again when you open such an exe); with Data moved, the three competition history files are left alone while people, contracts and player career histories move.
+
 ## 2.0
 - **Windows 7 / 8 / 8.1 builds** (Electron 22, the last version that runs there): `... Win7 x64.exe` and `... Win7 x32.exe` next to the normal ones. Same program and version; build them with `npm run dist:win7`.
 - **One look for all the tools.** The same About window everywhere (name, version, short description, free and open source note with a link to the repository, and `© 2026 Executor21` last). Every label, button and heading starts each word with a capital letter, menus included.

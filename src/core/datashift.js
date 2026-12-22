@@ -6,6 +6,8 @@
 // cutHistory: deletes history rows of later years (for a start before 2001), as the cut-off of
 //         CM0102Patcher's History Year Shifter does for competition histories, and renumbers the rows.
 
+// the three competition histories (winners of leagues, cups, awards); staff_history is a player's career
+const COMP_HISTORY = ['club_comp_history.dat', 'nation_comp_history.dat', 'staff_comp_history.dat'];
 const HISTORY = [
   // file, record size, offsets of years, years moved by (increment + extra) in CM0102Patcher
   { file: 'staff_comp_history.dat', size: 0x3a, years: [0x8, 0x30], extra: 0 },
@@ -143,6 +145,7 @@ function nationStep(inc) { return inc - (((inc % 4) + 4) % 4); }
 // and the move back give the same file); else nationStep(inc). History years are real years (the FA Cup
 // holds 1872), so the tool moves 1800 to 2199; CM0102Patcher only 1901 to 2099.
 function shiftHistory(bytes, spec, inc, asPatcher = false, nationInc = null) {
+  if (inc === 0 && nationInc == null) return Uint8Array.from(bytes);
   const nation = spec.file === 'nation_comp_history.dat';
   const by = asPatcher ? inc + spec.extra : nation ? (nationInc != null ? nationInc : nationStep(inc)) : inc;
   const lo = asPatcher ? 1900 : 1799, hi = asPatcher ? 2100 : 2200;
@@ -208,6 +211,6 @@ function lastYear(bytes, spec) {
 function isOriginalDatabase(staff) { return staff.length > 0x24 && staff[0x24] === 0xfe; }
 
 module.exports = {
-  HISTORY, readIndex, setIndexCount, staffTable, moveDate, shiftStaff, shiftPlayerSetup, splitLine,
+  HISTORY, COMP_HISTORY, readIndex, setIndexCount, staffTable, moveDate, shiftStaff, shiftPlayerSetup, splitLine,
   shiftHistory, nationStep, shiftOfficials, cutHistory, lastYear, isOriginalDatabase,
 };

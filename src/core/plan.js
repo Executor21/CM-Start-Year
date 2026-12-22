@@ -97,13 +97,13 @@ function patchExe(input, req) {
   // start year
   if (req.year != null) {
     const wantShift = req.yearMode === 'patcher' && req.year > 2001 && !req.originalDb;
-    const yearSame = before.year === req.year && before.dateShift === wantShift && (!wantShift || before.nationStep === 'tool');
+    const yearSame = before.year === req.year && before.dateShift === wantShift && (!wantShift || (before.nationStep === 'tool' || !!req.keepHistory) && !!before.keepHistory === !!req.keepHistory);
     const y = String(req.year), n = String(req.year + 1);
     const titlesSame = !req.titles || (before.titles.short === y.slice(2) + '/' + n.slice(2) && before.titles.long === y + '/' + n.slice(2));
     if (!yearSame || !titlesSame) {
       let removed = false;
-      const ok = step('Start year ' + req.year + '/' + String(req.year + 1).slice(2) + (wantShift ? ' with CM0102Patcher\'s date-shift code' : ''), (b) => {
-        const r = sy.setStartYear(b, req.year, { titles: req.titles, dateShift: wantShift }); removed = r.removedDateShift; return r.bytes;
+      const ok = step('Start year ' + req.year + '/' + String(req.year + 1).slice(2) + (wantShift ? ' with CM0102Patcher\'s date-shift code' + (req.keepHistory ? ' (competition history years kept)' : '') : ''), (b) => {
+        const r = sy.setStartYear(b, req.year, { titles: req.titles, dateShift: wantShift, keepHistory: !!req.keepHistory }); removed = r.removedDateShift; return r.bytes;
       });
       if (ok && removed) done.push('CM0102Patcher\'s date-shift code taken out');
     }
