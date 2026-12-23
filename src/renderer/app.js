@@ -393,8 +393,30 @@ function request() {
   };
 }
 
+// Warning before Apply: large nations whose under-21 side would have too few players (more than in 2001)
+function u21Warning() {
+  const p = dataPlan(), y = startYear();
+  if (!p || !EXE.data || !EXE.data.births || !(y >= INFO.min) || mode() === 'comp') return null;
+  const move = (p.target - (p.d.dataYear != null ? p.d.dataYear : INFO.base)) + loadShift();
+  const lim = ageLimits();
+  const now = ageCounts(EXE.data.births, y, move, lim), ref = ageCounts(EXE.data.births, INFO.base, 0, lim);
+  return now.shortU21 > ref.shortU21 ? now.shortU21 + ' of ' + now.bigNations + ' large nations (2001: ' + ref.shortU21 + ')' : null;
+}
+function askLocal(q) {
+  return new Promise((resolve) => { showAsk(Object.assign({ id: 0, local: resolve }, q)); });
+}
+
 async function apply() {
   if (!EXE || !EXE.ok) return;
+  const w = u21Warning();
+  if (w) {
+    const a = await askLocal({
+      type: 'warning', message: 'Under-21 Sides Would Have Too Few Players',
+      detail: 'With these settings ' + w + ' would have fewer than 16 players for their under-21 side. The game gives large nations (more than 500 people) no stand-in players, so a match of such a side stops with "virtual_staff..cpp 195" and "match_eng..cpp 612", and the game then crashes.\n\nMoving the dates with the year (the second or third choice) keeps these as in 2001.\n\nApply anyway?',
+      buttons: ['Cancel', 'Apply Anyway'], defaultId: 0, cancelId: 0,
+    });
+    if (a !== 1) return;
+  }
   $('bApply').disabled = true;
   status('');
   const r = await window.api.apply(request());
@@ -458,9 +480,9 @@ function showAsk(q) {
 }
 function answerAsk(i) {
   if (!ASK) return;
-  const id = ASK.id; ASK = null;
+  const id = ASK.id, local = ASK.local; ASK = null;
   $('ask').classList.add('hidden');
-  window.api.answer(id, i);
+  if (local) local(i); else window.api.answer(id, i);
 }
 document.addEventListener('keydown', (e) => {
   if (ASK && e.key === 'Escape') answerAsk(ASK.cancelId);

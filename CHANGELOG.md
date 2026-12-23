@@ -1,5 +1,8 @@
 # Changelog — CM Start Year
 
+## 2.3
+- **Under-21 Warning.** Before Apply, an in-app question appears when the chosen settings leave more large nations (more than 500 people) with fewer than 16 players for their under-21 side than in 2001. The game gives those sides no stand-in players, so a match stops with "virtual_staff..cpp 195" / "match_eng..cpp 612" and the game crashes. You can cancel or apply anyway.
+
 ## 2.2
 - **Delete The History** now works for any start year, not only before 2001. It deletes the rows that end up after the start year, counting what the exe's date-shift code adds while the game loads (so a 2016 start with kept or shifted history deletes the right rows).
 - **Move Only The Competition History Dates** by N years (minus = back): a new mode that moves only the club, nation and staff competition histories in the Data folder; people, contracts, player career histories and the exe stay. Nation competitions move in whole 4-year cycles.
