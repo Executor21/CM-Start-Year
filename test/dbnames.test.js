@@ -8,9 +8,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const dbn = require('../src/core/dbnames');
-const pt = require('../src/core/patcher');
-const N = require('../data/names.json');
+const dbn = require('../src/cm0102-core/exe/core/dbnames');
+const pt = require('../src/cm0102-core/exe/core/patcher');
+const N = require('../src/cm0102-core/exe/data/names.json');
 
 const exePath = process.env.CM0102_EXE;
 const EXE = exePath && fs.existsSync(exePath) ? new Uint8Array(fs.readFileSync(exePath)) : null;

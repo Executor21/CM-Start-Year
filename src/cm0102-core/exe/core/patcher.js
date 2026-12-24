@@ -6,9 +6,9 @@
 // Unlike CM0102Patcher, an option is only written when it is changed: an option that is left as the
 // exe has it is never touched (CM0102Patcher writes the reverse patch of every option that is off).
 
-const P = require('../../data/patches.json');
-const RES = require('../../data/resolution.json');
-const EXTERNAL = require('../../data/external.json');
+const P = require('../data/patches.json');
+const RES = require('../data/resolution.json');
+const EXTERNAL = require('../data/external.json');
 
 const EXPANDED_SIZE = 0x8dc000;
 
@@ -84,7 +84,7 @@ const OPTIONS = [
   { id: 'tapaninewregencode', label: 'Add Tapani\'s regen code', patches: ['tapaninewregencode'], spacemaker: true, tapaniOff: true, needOriginal: true },
   { id: 'makeyourpotential200', label: 'Enable your potential to grow', patches: ['makeyourpotential200'], spacemaker: true, tapaniOff: true },
 ];
-const MISC = { makeexerequireadmin: require('../../data/misc-makeexerequireadmin.json') };   // [offset, old, new]
+const MISC = { makeexerequireadmin: require('../data/misc-makeexerequireadmin.json') };   // [offset, old, new]
 
 const onList = (opt) => opt.patches.flatMap(k => P[k]);
 const offList = (opt) => opt.patches.flatMap(k => P[k + '__reverse']);

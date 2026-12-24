@@ -3,12 +3,12 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron')
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const sy = require('./src/core/startyear');
-const pt = require('./src/core/patcher');
+const sy = require('./src/cm0102-core/exe/core/startyear');
+const pt = require('./src/cm0102-core/exe/core/patcher');
 const plan = require('./src/core/plan');
 const ds = require('./src/core/datashift');
 const rgn = require('./src/core/rgn');
-const dbn = require('./src/core/dbnames');
+const dbn = require('./src/cm0102-core/exe/core/dbnames');
 const dbc = require('./src/core/dbcode');
 
 const APP_NAME = 'CM Start Year';

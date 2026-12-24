@@ -1,8 +1,8 @@
 'use strict';
 // What the tool reads from an exe, and the exe part of one "Apply". Pure functions.
-const sy = require('./startyear');
-const pt = require('./patcher');
-const guard = require('./guard');
+const sy = require('../cm0102-core/exe/core/startyear');
+const pt = require('../cm0102-core/exe/core/patcher');
+const guard = require('../cm0102-core/exe/core/guard');
 const fit = require('./fit');
 const check = require('./check');
 const withText = (list) => list.map(p => ({ ...p, text: check.describe(p) }));

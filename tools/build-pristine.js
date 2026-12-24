@@ -6,8 +6,8 @@
 // Usage: node tools/build-pristine.js <original cm0102.exe>
 const fs = require('fs');
 const path = require('path');
-const sy = require('../src/core/startyear');
-const pt = require('../src/core/patcher');
+const sy = require('../src/cm0102-core/exe/core/startyear');
+const pt = require('../src/cm0102-core/exe/core/patcher');
 
 const exe = new Uint8Array(fs.readFileSync(process.argv[2]));
 if (!sy.isV3968(exe)) throw new Error('not cm0102.exe 3.9.68');
@@ -30,7 +30,7 @@ for (const [w, h] of pt.RESOLUTIONS) { const b = copy(); pt.setResolution(b, w, 
 { note(pt.expand(copy())); for (const [o, h] of pt.P.addextraspaceheader) for (let i = 0; i < h.length / 2; i++) touched.add(o + i); }
 
 // the database names: name places, the error-box label places and the label texts (CM Start Year 1.4)
-const N = require('../data/names.json');
+const N = require('../src/cm0102-core/exe/data/names.json');
 for (const list of Object.values(N.sites)) for (const [o] of list) for (let i = 0; i < 4; i++) touched.add(o + i);
 for (const o of N.labels.sites) for (let i = 0; i < 4; i++) touched.add(o + i);
 for (let o = N.labels.start; o < N.labels.end; o++) touched.add(o);

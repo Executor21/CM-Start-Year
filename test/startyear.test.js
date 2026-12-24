@@ -8,8 +8,8 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const sy = require('../src/core/startyear');
-const PATCHES = require('../data/patches.json');
+const sy = require('../src/cm0102-core/exe/core/startyear');
+const PATCHES = require('../src/cm0102-core/exe/data/patches.json');
 const OTHER = require('./fixtures/other-patches.json');
 
 const exePath = process.env.CM0102_EXE;

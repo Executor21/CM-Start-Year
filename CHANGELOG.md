@@ -1,5 +1,8 @@
 # Changelog — CM Start Year
 
+## 2.4
+- No change for users: the patcher, guard, start-year and database-names code now come from the shared library cm0102-core 1.0 (`src/cm0102-core`, copied by its vendor script) instead of an own copy. Checked on the original 3.9.68 exe: every start year 1950-2100 with every option (date shift, keep history, titles), every patcher option, speed, currency, resolution and the external patches give exactly the same bytes as 2.3.
+
 ## 2.3
 - **Under-21 Warning.** Before Apply, an in-app question appears when the chosen settings leave more large nations (more than 500 people) with fewer than 16 players for their under-21 side than in 2001. The game gives those sides no stand-in players, so a match stops with "virtual_staff..cpp 195" / "match_eng..cpp 612" and the game crashes. You can cancel or apply anyway.
 

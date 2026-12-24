@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const pt = require('../src/core/patcher');
+const pt = require('../src/cm0102-core/exe/core/patcher');
 const plan = require('../src/core/plan');
 const ds = require('../src/core/datashift');
 const rgn = require('../src/core/rgn');
@@ -171,7 +171,7 @@ test('referees: year of birth moves, empty dates stay', () => {
 });
 
 test('date-shift code: nation rows in 4-year steps, and it comes out cleanly', needExe, () => {
-  const sy = require('../src/core/startyear');
+  const sy = require('../src/cm0102-core/exe/core/startyear');
   const a = sy.setStartYear(base, 2010, { dateShift: true }).bytes;
   assert.strictEqual(sy.nationStepCode(a), 'tool');
   assert.strictEqual(diff(base, sy.setStartYear(a, 2001, {}).bytes).size, 0);

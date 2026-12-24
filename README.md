@@ -1,4 +1,4 @@
-# CM Start Year 2.3
+# CM Start Year 2.4
 
 Start year and CM0102Patcher options for Championship Manager 01/02 (`cm0102.exe` 3.9.68). Windows, portable exe.
 

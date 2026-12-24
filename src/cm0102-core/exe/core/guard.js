@@ -7,7 +7,7 @@
 
 const sy = require('./startyear');
 const pt = require('./patcher');
-const PRISTINE = require('../../data/pristine.json');
+const PRISTINE = require('../data/pristine.json');
 
 const ORIG = new Map();
 for (const [o, h] of PRISTINE.ranges) for (let i = 0; i < h.length / 2; i++) ORIG.set(o + i, parseInt(h.substr(i * 2, 2), 16));

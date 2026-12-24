@@ -6,8 +6,8 @@
 //  - In "Apply known bug fixes" (a set of separate fixes) a fix whose place in the game's code is taken
 //    is left out, with the pieces that jump into it.
 // Anything else that does not fit: the patch is not written. The result always passes the guard.
-const pt = require('./patcher');
-const guard = require('./guard');
+const pt = require('../cm0102-core/exe/core/patcher');
+const guard = require('../cm0102-core/exe/core/guard');
 const REL = require('../../data/patchrel.json');
 
 const NICK_FILE = 0x6dc000, NICK_VA = 0xde7000, NICK_END = 0x8dc000;

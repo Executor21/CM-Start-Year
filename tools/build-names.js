@@ -13,8 +13,8 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const sy = require('../src/core/startyear');
-const dbn = require('../src/core/dbnames');
+const sy = require('../src/cm0102-core/exe/core/startyear');
+const dbn = require('../src/cm0102-core/exe/core/dbnames');
 
 const [exePath, dataDir, dbtool] = process.argv.slice(2);
 const exe = fs.readFileSync(exePath);

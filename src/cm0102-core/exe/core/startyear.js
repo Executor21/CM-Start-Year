@@ -9,8 +9,8 @@
 //
 // Pure functions on a Uint8Array (file offsets). No Node or Electron here.
 
-const PATCHES = require('../../data/patches.json');
-const ORIGINAL = require('../../data/original.json');
+const PATCHES = require('../data/patches.json');
+const ORIGINAL = require('../data/original.json');
 
 const BASE_YEAR = 2001;
 const MIN_YEAR = 1950;

@@ -7,9 +7,9 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const guard = require('./guard');
+const guard = require('../cm0102-core/exe/core/guard');
 const plan = require('./plan');
-const pt = require('./patcher');
+const pt = require('../cm0102-core/exe/core/patcher');
 const check = require('./check');
 
 const DIR = path.join(__dirname, '..', '..', 'data', 'dbcode');
