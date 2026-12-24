@@ -81,3 +81,9 @@ label.check.disabled { opacity:.55; }
 .namesTable th:nth-child(1) { width:92px; }
 .namesTable th:nth-child(2) { width:30%; }
 .namesTable th:nth-child(3) { width:30%; }
+#pickMenu { position:fixed; z-index:20; overflow-y:scroll; background:var(--input); border:1px solid var(--accent); border-radius:3px; box-shadow:0 8px 24px rgba(0,0,0,.45); padding:2px; }
+#pickMenu.hidden { display:none; }
+.pickItem { padding:3px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-radius:2px; cursor:default; }
+.pickItem:hover, .pickItem.act { background:var(--accent); color:#fff; }
+.pickItem.now { font-weight:700; }
+.pickNone { padding:4px 6px; color:var(--muted); }

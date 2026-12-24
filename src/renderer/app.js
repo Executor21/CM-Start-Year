@@ -285,25 +285,69 @@ function rowSet(table) {
   return NAMES._rows[table];
 }
 const lower = (s) => s.replace(/[A-Z]/g, c => c.toLowerCase());
+// The list of rows under a name box. It opens whole, with a scroll bar, at the row the box has now; typing makes it shorter.
+let PICK = null;   // { input, shown, list, act, typed }
+function sortedRows(table) {   // A to Z
+  if (!NAMES._sorted) NAMES._sorted = {};
+  return NAMES._sorted[table] || (NAMES._sorted[table] = NAMES.rows[table].filter(Boolean).sort(new Intl.Collator('en').compare));
+}
+function closePick() { PICK = null; $('pickMenu').classList.add('hidden'); $('pickMenu').replaceChildren(); }
+function openPick(input, typed) {
+  const menu = $('pickMenu'), rows = sortedRows(input.dataset.t), now = lower(input.value.trim()), q = typed ? now : '';
+  const shown = q ? [...rows.filter(n => lower(n).startsWith(q)), ...rows.filter(n => !lower(n).startsWith(q) && lower(n).includes(q))] : rows;
+  const at = typed || !now ? -1 : shown.findIndex(n => lower(n) === now);
+  const p = PICK = { input, shown, list: null, act: -1, at, typed };
+  menu.classList.remove('hidden'); menu.scrollTop = 0;
+  const r = input.getBoundingClientRect(), below = window.innerHeight - r.bottom - 10, above = r.top - 10, up = below < 200 && above > below;
+  menu.style.left = r.left + 'px'; menu.style.width = r.width + 'px'; menu.style.maxHeight = Math.max(100, Math.min(300, up ? above : below)) + 'px';
+  menu.style.top = up ? 'auto' : (r.bottom + 2) + 'px'; menu.style.bottom = up ? (window.innerHeight - r.top + 2) + 'px' : 'auto';
+  if (!shown.length) { menu.innerHTML = '<div class="pickNone">Nothing found</div>'; return; }
+  const body = document.createElement('div'); menu.replaceChildren(body);
+  p.list = longList(body, { total: shown.length, scroller: menu, current: at, row: (i) => {
+    const d = document.createElement('div'); d.className = 'pickItem' + (i === p.act ? ' act' : '') + (i === at ? ' now' : ''); d.textContent = shown[i] || '\u00a0'; d.dataset.i = i; return d;
+  } });
+  p.list.refresh();
+}
+function takePick(name) { const input = PICK.input; closePick(); input.value = name; input.dispatchEvent(new Event('input')); }
+function movePick(step) {
+  const p = PICK; if (!p || !p.list) return;
+  const mark = (on) => { const e = p.list.element(p.act); if (e) e.classList.toggle('act', on); };
+  mark(false);
+  p.act = Math.max(0, Math.min(p.shown.length - 1, (p.act < 0 ? p.at : p.act) + step)); p.list.show(p.act);
+  mark(true);
+}
+$('pickMenu').addEventListener('mousedown', (e) => { e.preventDefault(); const d = e.target.closest('.pickItem'); if (d && PICK) takePick(PICK.shown[Number(d.dataset.i)]); });
+document.querySelector('.namesTable').addEventListener('scroll', closePick);
+window.addEventListener('resize', closePick);
+function pickList(input) {
+  input.addEventListener('focus', () => openPick(input, false));
+  input.addEventListener('click', () => { if (!PICK) openPick(input, false); });
+  input.addEventListener('blur', closePick);
+  input.addEventListener('input', (e) => { if (e.isTrusted) openPick(input, true); });
+  input.addEventListener('keydown', (e) => {
+    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key];
+    if (step) { e.preventDefault(); if (PICK) movePick(step); else openPick(input, false); }
+    else if (e.key === 'Enter' && PICK && PICK.act >= 0) { e.preventDefault(); takePick(PICK.shown[PICK.act]); }
+    else if (e.key === 'Escape' && PICK) { e.stopPropagation(); closePick(); }
+  });
+}
 function openNames() {
   if (!NAMES || !NAMES.ok) return;
   const sure = NAMES.slots.filter(s => s.pick && SURE.has(s.pick.how)).length;
   const check = NAMES.slots.filter(s => !s.pick || CHECK.has(s.pick.how)).length;
   $('namesHead').innerHTML = NAMES.missing.toLocaleString() + ' names the exe looks for are not in this database. For each one, choose the row of the database that takes its place (the game gives that row the rules of the old one: league size, promotions, cups).'
     + '<br><span class="ok">Green</span>: the database\'s own exe or the same name written another way (' + sure + '). <span class="warn">Yellow</span>: a guess, check it (' + check + '). Others: the row in the same place of the list or with a similar name. A row can stand in for only one name.';
-  // one list of rows per kind for the inputs
-  const used = new Set(NAMES.slots.map(s => s.table));
-  $('namesLists').innerHTML = [...used].map(t => '<datalist id="dl_' + t + '">' + NAMES.rows[t].map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>').join('');
   const body = $('namesBody');
   body.innerHTML = NAMES.slots.map((s, k) => {
     const how = s.pick ? s.pick.how : '';
     const chips = s.options.filter(o => !s.pick || o.name !== s.pick.name).slice(0, 4).map(o => '<button class="chip" data-k="' + k + '" data-v="' + esc(o.name) + '" title="' + esc(NAMES.how[o.how]) + '">' + esc(o.name) + '</button>').join('');
     return '<tr data-k="' + k + '" class="' + (SURE.has(how) ? 'sure' : CHECK.has(how) || !how ? 'check' : '') + '">'
       + '<td>' + KIND[s.table] + '</td><td>' + esc(s.looks.join(' / ')) + (s.writable ? '' : ' <span class="warn">(cannot be written)</span>') + '</td>'
-      + '<td><input type="text" list="dl_' + s.table + '" value="' + esc(s.pick ? s.pick.name : '') + '"' + (s.writable ? '' : ' disabled') + '></td>'
+      + '<td><input type="text" autocomplete="off" data-t="' + s.table + '" value="' + esc(s.pick ? s.pick.name : '') + '"' + (s.writable ? '' : ' disabled') + '></td>'
       + '<td><span class="why">' + esc(how ? NAMES.how[how] : 'no suggestion') + '</span><br>' + chips + '</td></tr>';
   }).join('');
   for (const c of body.querySelectorAll('.chip')) c.addEventListener('click', () => { const tr = c.closest('tr'); tr.querySelector('input').value = c.dataset.v; tr.querySelector('.why').textContent = 'your choice'; tr.className = ''; checkNames(); });
+  for (const i of body.querySelectorAll('input')) pickList(i);
   for (const i of body.querySelectorAll('input')) i.addEventListener('input', () => { const tr = i.closest('tr'); tr.querySelector('.why').textContent = 'your choice'; tr.className = ''; checkNames(); });
   $('namesFilter').value = 'all'; $('namesFind').value = '';
   filterNames(); checkNames();

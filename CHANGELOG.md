@@ -1,5 +1,10 @@
 # Changelog — CM Start Year
 
+## 2.7
+- **Fix, Names In The Exe:** a new name for the award "French Second Division Team of the Week" also changed 4 bytes of the game's code (file address 0xc61dd, the seeding of the South American cups). That address and 15 others that only looked like a name are out of the list.
+- **Database Names:** the list of rows under a name opens whole, from A to Z, with a scroll bar, at the row chosen now. Typing makes it shorter; the arrow keys, Page Up / Page Down and Enter work too.
+- Built on cm0102-core 1.6.
+
 ## 2.6
 - **Fix, Delete Later History:** the rows of the nation competitions are numbered again also when only club rows were deleted.
 - **Fix:** when a Data file cannot be written, the files that were already changed go back to what they were.

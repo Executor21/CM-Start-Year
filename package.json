@@ -1,7 +1,7 @@
 {
   "name": "cm-start-year",
   "productName": "CM Start Year",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "description": "CM Start Year - changes only the start year of Championship Manager 01/02 (cm0102.exe 3.9.68), without moving any date of players, staff or competitions",
   "main": "main.js",
   "author": "Executor21",
