@@ -137,3 +137,15 @@ test('names written by 1.4-1.6 (error box texts) are moved to the added part', {
   for (let o = N.labels.start; o < N.labels.end; o++) assert.strictEqual(w.bytes[o], EXE[o]);
   assert.strictEqual(dbn.areaState(w.bytes), 'original');
 });
+
+test('a new name for one competition leaves the name of another alone (Belgian Third Division and Belgian Third Division A)', { skip }, () => {
+  const first = (n) => N.slots.findIndex(([, list]) => list[0] === n), a = first('Belgian Third Division'), b = first('Belgian Third Division A');
+  assert.ok(a >= 0 && b >= 0 && a !== b && N.slots[a][1].includes('Belgian Third Division A'));
+  const w = dbn.writeNames(EXE, { [a]: 'Test League' }), names = dbn.exeNames(w.bytes);
+  const site = N.sites['Belgian Third Division A'][0];
+  assert.strictEqual(u32(w.bytes, site[0]), site[1]);
+  const w2 = dbn.writeNames(w.bytes, { [b]: 'Other League' });
+  assert.notStrictEqual(u32(w2.bytes, site[0]), site[1]);
+  assert.strictEqual(u32(w2.bytes, N.sites['Belgian Third Division'][0][0]) !== N.sites['Belgian Third Division'][0][1], true);
+  void names;
+});

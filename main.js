@@ -274,7 +274,7 @@ function planData(info, req) {
       : name === 'nation_comp_history.dat' ? ds.nationStep(L) : L;
     const index = Uint8Array.from(cur['index.dat']);
     const parts = [];
-    let nextId = 0;
+    let nextId = 0, clubRemoved = 0;
     for (const name of ['club_comp_history.dat', 'nation_comp_history.dat', 'staff_comp_history.dat', 'staff_history.dat']) {
       const spec = ds.HISTORY.find(h => h.file === name);
       // club and nation competition histories are one list in the game: nation ids follow club ids
@@ -282,9 +282,10 @@ function planData(info, req) {
       // years the game adds again while it loads (CM0102Patcher's date-shift code in the exe), so that the rows
       // that END UP after the start year are the ones deleted
       const r = ds.cutHistory(cur[name], spec, from - hookShift(name), first);
-      if (name === 'club_comp_history.dat') nextId = r.kept;
+      if (name === 'club_comp_history.dat') { nextId = r.kept; clubRemoved = r.removed; }
+      // with club rows gone the nation rows get new ids, also when none of them is deleted
+      if (r.removed || (name === 'nation_comp_history.dat' && clubRemoved)) { cur[name] = r.bytes; changed.add(name); }
       if (r.removed) {
-        cur[name] = r.bytes; changed.add(name);
         ds.setIndexCount(index, name, r.kept);
         parts.push(name.replace('.dat', '') + ' ' + r.removed);
       }
@@ -426,7 +427,18 @@ ipcMain.handle('exe:apply', async (_e, req) => {
       if (fs.existsSync(marker)) fs.copyFileSync(marker, path.join(dataBackup, MARKER));
     }
     // writes: Data first, the exe last
-    for (const w of [...data.writes, ...pics.writes]) { progress('Writing ' + path.basename(w.file) + '...'); writeFileSafe(w.file, w.bytes); }
+    const before = [];   // the Data files as they were: when one cannot be written, those already written go back
+    try {
+      for (const w of [...data.writes, ...pics.writes]) {
+        progress('Writing ' + path.basename(w.file) + '...');
+        const old = fs.existsSync(w.file) ? fs.readFileSync(w.file) : null;
+        writeFileSafe(w.file, w.bytes);
+        before.push([w.file, old]);
+      }
+    } catch (e) {
+      for (const [f, old] of before.reverse()) { if (old) writeFileSafe(f, old); else fs.rmSync(f, { force: true }); }
+      throw e;
+    }
     if (info.data.folder) {
       fs.writeFileSync(path.join(info.data.folder, MARKER), JSON.stringify({ dataYear: data.dataYear, exeYear: year, by: APP_NAME + ' ' + app.getVersion(), at: new Date().toISOString() }, null, 2));
     }

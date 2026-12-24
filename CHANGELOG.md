@@ -1,5 +1,11 @@
 # Changelog — CM Start Year
 
+## 2.6
+- **Fix, Delete Later History:** the rows of the nation competitions are numbered again also when only club rows were deleted.
+- **Fix:** when a Data file cannot be written, the files that were already changed go back to what they were.
+- **Fix, Database Names:** a new name for the Belgian Third Division, the Swedish Second Division or the Portuguese Second Division B no longer renames another competition as well.
+- Built on cm0102-core 1.4.
+
 ## 2.5
 - No change for users: the patch check (`check.js`, with its list of known false jumps) now comes from the shared library cm0102-core 1.3 too; CM Patch Manager had an identical copy. Checked on the original 3.9.68 exe: every start year with every option, every patcher option, speed, currency, resolution and external patch give exactly the same bytes as 2.4 (and 2.3).
 
