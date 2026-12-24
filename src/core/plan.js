@@ -4,7 +4,7 @@ const sy = require('../cm0102-core/exe/core/startyear');
 const pt = require('../cm0102-core/exe/core/patcher');
 const guard = require('../cm0102-core/exe/core/guard');
 const fit = require('./fit');
-const check = require('./check');
+const check = require('../cm0102-core/exe/core/check');
 const withText = (list) => list.map(p => ({ ...p, text: check.describe(p) }));
 
 // true when changing the start year would write over code the tool does not know

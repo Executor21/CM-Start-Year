@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const pt = require('../src/cm0102-core/exe/core/patcher');
 const plan = require('../src/core/plan');
-const check = require('../src/core/check');
+const check = require('../src/cm0102-core/exe/core/check');
 
 const EXE = process.env.CM0102_EXE;
 const base = EXE && fs.existsSync(EXE) ? new Uint8Array(fs.readFileSync(EXE)) : null;

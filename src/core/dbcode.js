@@ -10,7 +10,7 @@ const zlib = require('zlib');
 const guard = require('../cm0102-core/exe/core/guard');
 const plan = require('./plan');
 const pt = require('../cm0102-core/exe/core/patcher');
-const check = require('./check');
+const check = require('../cm0102-core/exe/core/check');
 
 const DIR = path.join(__dirname, '..', '..', 'data', 'dbcode');
 const EXE_SIZE = 0x6dc000;

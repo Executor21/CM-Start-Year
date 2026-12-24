@@ -7,8 +7,8 @@
 //    (data/hookfalse.json) and do not count while those bytes are unchanged.
 //  - patches that do not suit the database (Load All Competitions with a season before 2001; Saturn's own
 //    exes have it on and work).
-const pt = require('../cm0102-core/exe/core/patcher');
-const FALSE = new Map(require('../../data/hookfalse.json').map(([o, h]) => [o, h]));
+const pt = require('./patcher');
+const FALSE = new Map(require('../data/hookfalse.json').map(([o, h]) => [o, h]));
 
 const TEXT_START = 0x1000, TEXT_END = 0x567000, IMAGE = 0x400000, ADDED_VA = 0xde7000;
 

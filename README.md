@@ -1,4 +1,4 @@
-# CM Start Year 2.4
+# CM Start Year 2.5
 
 Start year and CM0102Patcher options for Championship Manager 01/02 (`cm0102.exe` 3.9.68). Windows, portable exe.
 
@@ -52,7 +52,7 @@ under "Game exe" and checked again on every exe the tool is about to write:
 - A jump or call in the game's code that leads into the added part of the exe (or past its end) where there
   is nothing: a patch with a missing part, or a patch written to an exe that was not expanded. Such an exe
   is never written ("nothing was written"). Jumps that the original 3.9.68 code only seems to have there
-  are known (data/hookfalse.json). Every patch of the tool was also followed from its hooks
+  are known (hookfalse.json in cm0102-core). Every patch of the tool was also followed from its hooks
   (tools/build-deps.py, capstone): none jumps into code it does not bring.
 - Load All Competitions with a start year before 2001: it sets
   up every competition of 2001, which an old database does not have (CM 70-71: asia_super_cup..cpp 209).

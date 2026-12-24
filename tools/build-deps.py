@@ -2,7 +2,7 @@
 # extra .patch files), the jumps and calls in its code that can really run (followed from the places
 # where the patch hooks into the game's code) and that lead into the added part (".nick") outside the
 # patch's own bytes. Such a jump needs code that something else puts there; if that place is empty,
-# the game crashes when it gets there. The tool checks these places in the exe (src/core/check.js).
+# the game crashes when it gets there. The tool checks these places in the exe (cm0102-core, src/exe/core/check.js).
 # Needs capstone. Usage: node -e "..." > /tmp/opts.json is done by the script itself through node.
 import json, os, subprocess, capstone
 here = os.path.dirname(os.path.abspath(__file__))
@@ -11,7 +11,7 @@ P = json.load(open(os.path.join(root, 'data', 'patches.json')))
 E = json.load(open(os.path.join(root, 'data', 'external.json')))
 REL = json.load(open(os.path.join(root, 'data', 'patchrel.json')))
 opts = json.loads(subprocess.check_output(['node', '-e',
-    "const pt=require('./src/core/patcher');console.log(JSON.stringify(pt.OPTIONS.map(o=>({id:o.id,keys:[...o.patches,...(o.alsoOn||[])]}))))"], cwd=root))
+    "const pt=require('./src/cm0102-core/exe/core/patcher');console.log(JSON.stringify(pt.OPTIONS.map(o=>({id:o.id,keys:[...o.patches,...(o.alsoOn||[])]}))))"], cwd=root))
 NF, NV, NEND = 0x6dc000, 0xde7000, 0x8dc000
 va = lambda o: o - NF + NV if o >= NF else o + 0x400000
 fo = lambda v: v - NV + NF if v >= NV else v - 0x400000
