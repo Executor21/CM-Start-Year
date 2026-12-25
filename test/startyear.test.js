@@ -22,7 +22,7 @@ function diff(a, b) { const out = []; for (let i = 0; i < a.length; i++) if (a[i
 
 test('the exe is the original 3.9.68', { skip }, () => {
   assert.strictEqual(crypto.createHash('sha256').update(EXE).digest('hex'), sy.PRISTINE_SHA256);
-  assert.deepStrictEqual(sy.inspect(EXE), { ok: true, year: 2001, dateShift: false, keepHistory: false, titles: { short: '01/02', long: '2001/02' }, size: EXE.length });
+  assert.deepStrictEqual(sy.inspect(EXE), { ok: true, year: 2001, dateShift: false, keepHistory: false, longAgoRight: true, titles: { short: '01/02', long: '2001/02' }, size: EXE.length });
 });
 
 test('writeYear writes exactly what CM0102Patcher 2.33 writes, every year', { skip }, () => {
@@ -123,4 +123,30 @@ test('keepHistory: date-shift code without the competition history hook', { skip
 test('shiftHistory skips nothing by itself; COMP_HISTORY names the three competition files', () => {
   const ds = require('../src/core/datashift');
   assert.deepStrictEqual(ds.COMP_HISTORY, ['club_comp_history.dat', 'nation_comp_history.dat', 'staff_comp_history.dat']);
+});
+
+test('before 2001 the "long ago" of the transfer lists moves with the year, from 2001 on it stays', { skip }, () => {
+  const plan = require('../src/core/plan');
+  assert.deepStrictEqual(sy.longAgo(EXE), [1997, 1997]);
+  for (const o of sy.LONG_AGO) assert.strictEqual(EXE[o - 1], 0x68);             // push 1997
+  for (const [y, want] of [[1950, 1946], [1970, 1966], [1980, 1976], [1996, 1992], [2000, 1996], [2001, 1997], [2012, 1997]]) {
+    const b = sy.setStartYear(EXE, y).bytes;
+    assert.deepStrictEqual(sy.longAgo(b), [want, want], 'year ' + y);
+    assert.ok(sy.inspect(b).longAgoRight);
+    assert.deepStrictEqual(sy.longAgo(sy.setStartYear(b, 2001).bytes), [1997, 1997]);
+  }
+  // an exe of CM Start Year 2.7 (no fix yet): Apply with the same year writes only the two numbers
+  const old = sy.setStartYear(EXE, 1980).bytes;
+  for (const o of sy.LONG_AGO) { old[o] = 0xcd; old[o + 1] = 0x07; }
+  assert.strictEqual(sy.inspect(old).longAgoRight, false);
+  const r = plan.patchExe(old, { year: 1980, yearMode: 'only', titles: true });
+  assert.strictEqual(r.done.length, 1);
+  assert.deepStrictEqual(r.skipped, []);
+  assert.ok(same(r.bytes, sy.setStartYear(EXE, 1980).bytes));
+  assert.deepStrictEqual(plan.patchExe(r.bytes, { year: 1980, yearMode: 'only', titles: true }).done, []);
+  // other numbers there (another patch) are not written over
+  const foreign = Uint8Array.from(old); foreign[sy.LONG_AGO[0]] = 0x11;
+  const f = plan.patchExe(foreign, { year: 1980, yearMode: 'only', titles: true });
+  assert.deepStrictEqual(f.done, []);
+  assert.strictEqual(f.skipped.length, 1);
 });

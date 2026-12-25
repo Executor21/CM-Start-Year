@@ -24,6 +24,7 @@ function renderExe() {
   L.push('<span class="k">Version</span><span class="ok">3.9.68</span>' + (EXE.original ? ' (untouched original)' : ' (patched)') + (EXE.tapani ? ' &middot; <span class="warn">Tapani patch found</span>' : ''));
   L.push('<span class="k">Start year now</span><b>' + EXE.year + '</b> (' + esc(season(EXE.year)) + ')' + (EXE.dateShift ? ' &middot; with CM0102Patcher\'s date-shift code' : '')
     + (EXE.yearBlocked ? '<br><span class="k"></span><span class="warn">The year places of this exe hold other code (another patch or the maker of its database changed them): the start year stays ' + EXE.year + '.</span>' : ''));
+  if (EXE.longAgoRight === false && !EXE.yearBlocked) L.push('<span class="k"></span><span class="warn">The transfer lists of the computer clubs still have the date of the original game: with this start year coaches get into the places of players and the game can stop with "transfer_manager..cpp 10691". Apply fixes it.</span>');
   L.push('<span class="k">Season texts</span>' + esc(EXE.titles.long) + ' / ' + esc(EXE.titles.short));
   if (EXE.bosman) L.push('<span class="k">Bosman Edition</span><span class="warn">This exe belongs to CM 01-02 Bosman Edition, which only starts with the untouched exe. Bosman Edition has its own start year when you start a new game.</span>');
   L.push('<span class="k">Backup</span>' + (EXE.backup ? esc(EXE.backup.split(/[\\/]/).pop()) : 'none yet (made at the first change)'));

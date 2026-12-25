@@ -1,4 +1,4 @@
-# CM Start Year 2.7
+# CM Start Year 2.8
 
 Start year and CM0102Patcher options for Championship Manager 01/02 (`cm0102.exe` 3.9.68). Windows, portable exe.
 
@@ -8,6 +8,7 @@ Start year and CM0102Patcher options for Championship Manager 01/02 (`cm0102.exe
   From 2002 on the exe gets CM0102Patcher's date-shift code (Data not changed). Before 2001, or with an original SI database (CM0102Patcher's own test: `staff.dat` byte 0x24 = 0xFE), the Data files are changed.
   Difference from CM0102Patcher 2.33: its Data method turns every date after 31 January into 1 January (`FromCMDate` reads only days 1-31). This tool keeps day and month (29 February becomes 28 February in a year that is not a leap year).
 - **Delete later history** (start year before 2001): rows of `club_comp_history`, `nation_comp_history`, `staff_comp_history`, `staff_history` with a year after the start year are deleted, ids renumbered, counts in `index.dat` updated. Example: start 1990 keeps the winners up to 1990 and deletes 1991 on. Going back to 2001 later does not bring them back: they are in the Data backup.
+- **Start years before 2001** (2.8): the fixed date 1 January 1997 in the transfer lists of the computer clubs (file 0x43ce77, 0x439bbc) moves with the year (start year minus 4). CM0102Patcher leaves it, so in a game before 1997 the lists were never cleaned and the game could stop with "transfer_manager..cpp 10691". An exe changed by an earlier version gets it with one Apply of the same year. The same number at file 0x43afee is only for saves of an older version of the game and stays.
 - `Data\CM Start Year.json` records which start year the Data dates are for, so a later change moves them by the right number of years.
 
 - **Move only the Data dates** by X years (minus = back): the exe stays as it is. Dates of birth, referees (officials.dat), contracts, club and staff histories and player_setup.cfg move by X; the nation competition history (World Cup, Euro, ...) by whole 4-year cycles counted from 2001, so every edition stays in a year of its cycle. Moving back by the same number gives the same files.

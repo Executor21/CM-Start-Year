@@ -1,5 +1,10 @@
 # Changelog — CM Start Year
 
+## 2.8
+- **Fix, Start Years Before 2001:** the game has a fixed date, 1 January 1997, that means "long ago" in the transfer lists of the computer clubs. It now moves with the start year (1980: 1976). Before, in a game that started before 1997 those lists were never cleaned: coaches got into the places of the players, and the game could stop with "transfer_manager..cpp 10691". An exe that already has an old start year gets the fix with one Apply. Start years from 2001 on give the same exe as 2.7.
+- **Database Names:** the list stays as wide as its frame.
+- Built on cm0102-core 2.0.
+
 ## 2.7
 - **Fix, Names In The Exe:** a new name for the award "French Second Division Team of the Week" also changed 4 bytes of the game's code (file address 0xc61dd, the seeding of the South American cups). That address and 15 others that only looked like a name are out of the list.
 - **Database Names:** the list of rows under a name opens whole, from A to Z, with a scroll bar, at the row chosen now. Typing makes it shorter; the arrow keys, Page Up / Page Down and Enter work too.

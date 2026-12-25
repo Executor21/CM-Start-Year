@@ -18,7 +18,7 @@ const copy = () => Uint8Array.from(exe);
 for (const o of pt.OPTIONS) note(pt.setOption(copy(), o, true));
 for (const id of Object.keys(pt.EXTERNAL)) note(pt.setExternal(copy(), id, true));
 for (let y = sy.MIN_YEAR; y <= sy.MAX_YEAR; y++) {
-  const rec = new Map(); const b = copy(); sy.writeYear(b, y, rec); sy.writeTitles(b, y);
+  const rec = new Map(); const b = copy(); sy.writeYear(b, y, rec); sy.writeLongAgo(b, y, rec); sy.writeTitles(b, y);
   for (const o of rec.keys()) touched.add(o);
   note(b);
 }

@@ -20,7 +20,7 @@ for (const name of ['tapanispacemaker', 'tapanieurofix'])
 const touched = new Set();
 for (let y = sy.MIN_YEAR; y <= sy.MAX_YEAR; y++) {
   const b = Uint8Array.from(exe);
-  if (y !== sy.BASE_YEAR) sy.writeYear(b, y);
+  if (y !== sy.BASE_YEAR) { sy.writeYear(b, y); sy.writeLongAgo(b, y); }
   sy.writeTitles(b, y);
   for (let i = 0; i < b.length; i++) if (b[i] !== exe[i] && !keep.has(i)) touched.add(i);
 }
