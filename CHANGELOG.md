@@ -1,5 +1,11 @@
 # Changelog — CM Start Year
 
+## 2.9
+- **Fix, Start Years Before 1980:** the game does not read the fixtures of a season before 1980. It showed no error, but no league match was played until 1980 and the tables stayed at zero. All league matches are now played from the first season.
+- **Fix, World Cup Qualifiers Before 2001:** the first qualifiers of Europe, South America and Asia now fit every start year before 2001. Before, with many start years some of them were not played until 2004 (1990: Europe, South America and Asia; 2000: Asia).
+- An exe that already has an old start year gets both fixes with one Apply, and the window says when they are missing. Start a new game after it: a saved game is not repaired. Start years from 2001 on give the same exe as 2.8.
+- Built on cm0102-core 2.8.
+
 ## 2.8
 - **Fix, Start Years Before 2001:** the game has a fixed date, 1 January 1997, that means "long ago" in the transfer lists of the computer clubs. It now moves with the start year (1980: 1976). Before, in a game that started before 1997 those lists were never cleaned: coaches got into the places of the players, and the game could stop with "transfer_manager..cpp 10691". An exe that already has an old start year gets the fix with one Apply. Start years from 2001 on give the same exe as 2.7.
 - **Database Names:** the list stays as wide as its frame.

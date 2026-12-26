@@ -22,7 +22,7 @@ function diff(a, b) { const out = []; for (let i = 0; i < a.length; i++) if (a[i
 
 test('the exe is the original 3.9.68', { skip }, () => {
   assert.strictEqual(crypto.createHash('sha256').update(EXE).digest('hex'), sy.PRISTINE_SHA256);
-  assert.deepStrictEqual(sy.inspect(EXE), { ok: true, year: 2001, dateShift: false, keepHistory: false, longAgoRight: true, titles: { short: '01/02', long: '2001/02' }, size: EXE.length });
+  assert.deepStrictEqual(sy.inspect(EXE), { ok: true, year: 2001, dateShift: false, keepHistory: false, longAgoRight: true, seasonsRight: true, titles: { short: '01/02', long: '2001/02' }, size: EXE.length });
 });
 
 test('writeYear writes exactly what CM0102Patcher 2.33 writes, every year', { skip }, () => {
@@ -147,6 +147,45 @@ test('before 2001 the "long ago" of the transfer lists moves with the year, from
   // other numbers there (another patch) are not written over
   const foreign = Uint8Array.from(old); foreign[sy.LONG_AGO[0]] = 0x11;
   const f = plan.patchExe(foreign, { year: 1980, yearMode: 'only', titles: true });
+  assert.deepStrictEqual(f.done, []);
+  assert.strictEqual(f.skipped.length, 1);
+});
+
+test('before 2001 the first season with fixtures and the first qualifiers move with the year', { skip }, () => {
+  const plan = require('../src/core/plan');
+  const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+  const read = (b) => [sy.FIXTURES_FROM, ...sy.QUALIFIERS].map(o => u16(b, o));   // fixtures, Europe, South America, Asia
+  assert.deepStrictEqual(read(EXE), [1980, 2004, 2004, 2004]);
+  assert.strictEqual(Buffer.from(EXE.subarray(sy.FIXTURES_FROM - 7, sy.FIXTURES_FROM)).toString('hex'), '6681bf30110000');   // cmp word [edi+0x1130]
+  for (const o of sy.QUALIFIERS) assert.strictEqual(EXE[o - 1], 0xb8);   // mov eax, 2004
+  for (const [y, want] of [[1950, [1950, 1952, 1952, 1952]], [1965, [1965, 1968, 1968, 1968]], [1970, [1970, 1972, 1972, 1972]], [1976, [1976, 1976, 1976, 1976]],
+    [1977, [1977, 1980, 1980, 1980]], [1979, [1979, 1980, 1980, 1980]], [1980, [1980, 1980, 1980, 1980]], [1990, [1980, 1992, 1992, 1992]],
+    [1997, [1980, 2000, 2000, 2000]], [2000, [1980, 2000, 2000, 2000]], [2001, [1980, 2004, 2004, 2004]], [2002, [1980, 2004, 2004, 2004]]]) {
+    const b = sy.setStartYear(EXE, y).bytes;
+    assert.deepStrictEqual(read(b), want, 'year ' + y);
+    assert.deepStrictEqual(read(sy.setStartYear(b, 2001).bytes), [1980, 2004, 2004, 2004]);
+  }
+  for (let y = sy.MIN_YEAR; y < 2001; y++) {
+    const b = sy.setStartYear(EXE, y).bytes, rec = new Map(), own = new Map();
+    assert.ok(sy.inspect(b).seasonsRight);
+    assert.ok(u16(b, sy.FIXTURES_FROM) <= y, 'fixtures ' + y);
+    for (const o of sy.QUALIFIERS) assert.ok(u16(b, o) <= y + 3, 'qualifiers ' + y);   // never later than the next campaign
+    sy.writeYear(Uint8Array.from(EXE), y, rec); sy.writeSeasons(Uint8Array.from(EXE), y, own);
+    for (const o of own.keys()) assert.ok(!rec.has(o), 'year ' + y + ': CM0102Patcher writes ' + o.toString(16) + ' itself');
+  }
+  // an exe of CM Start Year 2.8: Apply with the same year writes only the missing numbers
+  const old = sy.setStartYear(EXE, 1970).bytes;
+  for (const [o] of sy.seasonSites(1970)) { old[o] = EXE[o]; old[o + 1] = EXE[o + 1]; }
+  assert.strictEqual(sy.inspect(old).seasonsRight, false);
+  assert.strictEqual(sy.inspect(old).longAgoRight, true);
+  const r = plan.patchExe(old, { year: 1970, yearMode: 'only', titles: true });
+  assert.deepStrictEqual(r.done, ['League matches and World Cup qualifiers fit the start year']);
+  assert.deepStrictEqual(r.skipped, []);
+  assert.ok(same(r.bytes, sy.setStartYear(EXE, 1970).bytes));
+  assert.deepStrictEqual(plan.patchExe(r.bytes, { year: 1970, yearMode: 'only', titles: true }).done, []);
+  // another number there (an exe of a database's maker) is not written over
+  const foreign = Uint8Array.from(old); foreign[sy.FIXTURES_FROM] = 0xae;
+  const f = plan.patchExe(foreign, { year: 1970, yearMode: 'only', titles: true });
   assert.deepStrictEqual(f.done, []);
   assert.strictEqual(f.skipped.length, 1);
 });

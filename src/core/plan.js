@@ -106,9 +106,10 @@ function patchExe(input, req) {
         const r = sy.setStartYear(b, req.year, { titles: req.titles, dateShift: wantShift, keepHistory: !!req.keepHistory }); removed = r.removedDateShift; return r.bytes;
       });
       if (ok && removed) done.push('CM0102Patcher\'s date-shift code taken out');
-    } else if (!before.longAgoRight) {
-      // the year was changed before CM Start Year 2.8 (or by another tool): only the date of the shopping lists is missing
-      step('Transfer lists of the computer clubs fit the start year', (b) => { sy.writeLongAgo(b, req.year); return b; });
+    } else {
+      // the year was changed by an older CM Start Year (or by another tool): only what is missing is written
+      if (!before.longAgoRight) step('Transfer lists of the computer clubs fit the start year', (b) => { sy.writeLongAgo(b, req.year); return b; });
+      if (!before.seasonsRight) step(req.year < 1980 ? 'League matches and World Cup qualifiers fit the start year' : 'World Cup qualifiers fit the start year', (b) => { sy.writeSeasons(b, req.year); return b; });
     }
   }
 
