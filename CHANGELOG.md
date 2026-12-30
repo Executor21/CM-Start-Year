@@ -1,5 +1,16 @@
 # Changelog — CM Start Year
 
+## 3.0
+- **New, Check And Fix:** when an exe is opened, everything that is wrong with it and with its database is in one list, each with its ways out in plain words and one marked Recommended. "Do All Recommended" does them all as one change. It finds: a database that needs the code of its maker, names that are missing, a start year that is not whole, Load All Competitions with an old season, a database of an older season with an exe that starts in 2001, code that jumps into nothing, files that are missing.
+- **New, Undo Last Change** (Ctrl+Z): puts back the exe and the Data files together, as they were before the last change.
+- **Greek.** The whole window, the menu and the questions. English stays the default: choose EN or ΕΛ at the top right, or View. The names of the patches stay in English.
+- **CM 65-66 v3 and CM 77-78 v3:** the exe of these two databases can be made from yours, also when their own exe is not there. The older versions are still known.
+- **Ages On The First Day** and the warning for under-21 sides now also work with databases in the newer layout of staff.dat (Tapani, Saturn, Nick and all the old seasons). Before, the lines were missing there.
+- **Fix:** an exe made from Saturn's own exe was asked to be made from it again.
+- **Faster:** a database with missing names is checked in 2 seconds instead of 15.
+- A guide (How To Use, F1), and dark or light theme at the top right.
+- Tried with 38 databases, from 1965-66 to October 2026, outside Windows. Built on cm0102-core 3.2.
+
 ## 2.9
 - **Fix, Start Years Before 1980:** the game does not read the fixtures of a season before 1980. It showed no error, but no league match was played until 1980 and the tables stayed at zero. All league matches are now played from the first season.
 - **Fix, World Cup Qualifiers Before 2001:** the first qualifiers of Europe, South America and Asia now fit every start year before 2001. Before, with many start years some of them were not played until 2004 (1990: Europe, South America and Asia; 2000: Asia).

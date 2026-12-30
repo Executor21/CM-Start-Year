@@ -10,6 +10,9 @@ const ds = require('./src/core/datashift');
 const rgn = require('./src/core/rgn');
 const dbn = require('./src/cm0102-core/exe/core/dbnames');
 const dbc = require('./src/core/dbcode');
+const solver = require('./src/core/solve');
+const { UndoStore } = require('./src/core/undo');
+const EL = require('./src/renderer/lang_el');
 
 const APP_NAME = 'CM Start Year';
 app.setName(APP_NAME);
@@ -27,20 +30,34 @@ function patchSettings(p) { const s = { ...readSettings(), ...p }; writeSettings
 
 const send = (action) => { if (win && !win.isDestroyed()) win.webContents.send('menu', action); };
 
+// texts of the menu bar and of the window of Windows that chooses a file; everything else is translated in the window
+const T = (t) => (readSettings().lang === 'el' && EL.text[t]) || t;
 function buildMenu() {
+  const s = readSettings(), dark = s.theme !== 'light', el = s.lang === 'el';
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: '&File', submenu: [
-      { label: '&Open cm0102.exe…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
-      { label: 'Open The Game &Folder', click: () => send('openFolder') },
+    { label: T('&File'), submenu: [
+      { label: T('&Open cm0102.exe…'), accelerator: 'CmdOrCtrl+O', click: () => send('open') },
+      { label: T('Open The Game &Folder'), click: () => send('openFolder') },
       { type: 'separator' },
-      { label: 'E&xit', click: () => app.quit() },
+      { label: T('E&xit'), click: () => app.quit() },
     ] },
-    { label: '&View', submenu: [
-      { label: '&Dark Theme', click: () => send('themeDark') },
-      { label: '&Light Theme', click: () => send('themeLight') },
+    { label: T('&Edit'), submenu: [
+      { label: T('&Undo The Last Change'), accelerator: 'CmdOrCtrl+Z', click: () => send('undo') },
+      { label: T('&Restore The Exe Backup'), click: () => send('restore') },
+      { type: 'separator' },
+      { label: T('&Check Again'), accelerator: 'F5', click: () => send('rescan') },
     ] },
-    { label: '&Help', submenu: [
-      { label: '&About ' + APP_NAME, click: () => send('about') },
+    { label: T('&View'), submenu: [
+      { label: T('&Dark Theme'), type: 'radio', checked: dark, click: () => send('themeDark') },
+      { label: T('&Light Theme'), type: 'radio', checked: !dark, click: () => send('themeLight') },
+      { type: 'separator' },
+      { label: 'English', type: 'radio', checked: !el, click: () => send('langEn') },
+      { label: 'Ελληνικά', type: 'radio', checked: el, click: () => send('langEl') },
+    ] },
+    { label: T('&Help'), submenu: [
+      { label: T('&How To Use'), accelerator: 'F1', click: () => send('guide') },
+      { type: 'separator' },
+      { label: T('&About ') + APP_NAME, click: () => send('about') },
     ] },
   ]));
 }
@@ -101,7 +118,7 @@ function readMarker(dd) {
 // nonPlayers: {...} }, nLate = born after day 194 (the game's age rule: 2001 - year - (day > 194)).
 function birthYears(staff, index) {
   const t = ds.staffTable(ds.readIndex(index));
-  if (t.size !== 157) return null;
+  const PL = t.size === 157 ? 145 : 97, NP = t.size === 157 ? 153 : 105;   // both layouts of staff.dat: ids of the player and non-player rows
   const v = new DataView(staff.buffer, staff.byteOffset, staff.byteLength);
   const out = { players: {}, nonPlayers: {}, bigNations: [], clubs: [] };
   const clubBirths = new Map();
@@ -114,14 +131,14 @@ function birthYears(staff, index) {
     if (nation >= 0) staffPerNation.set(nation, (staffPerNation.get(nation) || 0) + 1);
     if (year < 1901 || year > 2099) continue;
     const club = v.getInt32(p + 57, true);
-    if (club >= 0 && v.getInt32(p + 145, true) >= 0) {
+    if (club >= 0 && v.getInt32(p + PL, true) >= 0) {
       // a club's players by birth year (a late birthday counts as the next year: age = start - year - 1)
       const m = clubBirths.get(club) || new Map(); const k = day > 194 ? year + 1 : year; m.set(k, (m.get(k) || 0) + 1); clubBirths.set(club, m);
     }
-    if (nation >= 0 && v.getInt32(p + 145, true) >= 0) {
+    if (nation >= 0 && v.getInt32(p + PL, true) >= 0) {
       const m = u21.get(nation) || new Map(); m.set(year, (m.get(year) || 0) + 1); u21.set(nation, m);
     }
-    const kind = v.getInt32(p + 145, true) >= 0 ? out.players : v.getInt32(p + 153, true) >= 0 ? out.nonPlayers : null;
+    const kind = v.getInt32(p + PL, true) >= 0 ? out.players : v.getInt32(p + NP, true) >= 0 ? out.nonPlayers : null;
     if (!kind) continue;
     const e = kind[year] || (kind[year] = [0, 0]);
     e[0]++; if (day > 194) e[1]++;
@@ -170,14 +187,18 @@ function describe(exe) {
   return {
     ...info, path: exe, name: path.basename(exe), sha256: sha,
     original: sha === sy.PRISTINE_SHA256,
-    backup: fs.existsSync(backup) ? backup : null,
+    backup: fs.existsSync(backup) ? backup : null, canUndo: undo.has(exe),
     bosman: bosmanFolder(exe),
     data: describeData(exe, info),
     error: info.ok ? null : 'This is not cm0102.exe version 3.9.68 (the last official patch). Only that version can be changed.',
   };
 }
 
+// Undo: every file is kept as it was before the last change that finished (the exe, the Data files and the marker).
+const undo = new UndoStore(() => path.join(app.getPath('userData'), 'undo'));
+
 function writeFileSafe(file, bytes) {
+  undo.keep(file);
   const tmp = file + '.tmp';
   fs.writeFileSync(tmp, bytes);
   const back = fs.readFileSync(tmp);
@@ -323,7 +344,7 @@ function planPictures(exe, width, height, convertPictures) {
 // ---------------------------------------------------------------- IPC
 
 ipcMain.handle('settings:get', () => readSettings());
-ipcMain.handle('settings:set', (_e, p) => patchSettings(p));
+ipcMain.handle('settings:set', (_e, p) => { const s = patchSettings(p); if (p && (p.lang || p.theme)) buildMenu(); return s; });
 ipcMain.handle('app:info', () => ({
   version: app.getVersion().replace(/\.0$/, ''), min: sy.MIN_YEAR, max: sy.MAX_YEAR, base: sy.BASE_YEAR,
   options: pt.OPTIONS.map(o => ({ id: o.id, label: o.label, tapaniOff: !!o.tapaniOff })),
@@ -335,9 +356,9 @@ ipcMain.handle('app:info', () => ({
 ipcMain.handle('exe:choose', async () => {
   const s = readSettings();
   const r = await dialog.showOpenDialog(win, {
-    title: 'Choose the game\'s cm0102.exe',
+    title: T('Choose the game\'s cm0102.exe'),
     defaultPath: s.exe ? path.dirname(s.exe) : undefined,
-    filters: [{ name: 'cm0102.exe', extensions: ['exe'] }, { name: 'All files', extensions: ['*'] }],
+    filters: [{ name: 'cm0102.exe', extensions: ['exe'] }, { name: T('All files'), extensions: ['*'] }],
     properties: ['openFile'],
   });
   if (r.canceled || !r.filePaths.length) return null;
@@ -412,6 +433,7 @@ ipcMain.handle('exe:apply', async (_e, req) => {
     }
 
     // backups
+    undo.begin(exe);
     let backupMade = null, dataBackup = null;
     if (exeChanged) {
       const backup = exe + BACKUP_SUFFIX;
@@ -425,6 +447,7 @@ ipcMain.handle('exe:apply', async (_e, req) => {
       for (const w of allData) fs.copyFileSync(w.file, path.join(dataBackup, path.basename(w.file)));
       const marker = path.join(info.data.folder, MARKER);
       if (fs.existsSync(marker)) fs.copyFileSync(marker, path.join(dataBackup, MARKER));
+      else fs.writeFileSync(path.join(dataBackup, MARKER), JSON.stringify({ dataYear: info.data.dataYear, exeYear: info.year }, null, 2));   // whoever puts these files back has the right year with them
     }
     // writes: Data first, the exe last
     const before = [];   // the Data files as they were: when one cannot be written, those already written go back
@@ -440,6 +463,7 @@ ipcMain.handle('exe:apply', async (_e, req) => {
       throw e;
     }
     if (info.data.folder) {
+      undo.keep(path.join(info.data.folder, MARKER));
       fs.writeFileSync(path.join(info.data.folder, MARKER), JSON.stringify({ dataYear: data.dataYear, exeYear: year, by: APP_NAME + ' ' + app.getVersion(), at: new Date().toISOString() }, null, 2));
     }
     let picCount = 0;
@@ -458,8 +482,10 @@ ipcMain.handle('exe:apply', async (_e, req) => {
     }
     if (exeChanged) { progress('Writing ' + path.basename(exe) + '...'); writeFileSafe(exe, ex.bytes); }
     progress('');
+    undo.commit();
     return { ok: true, backupMade, dataBackup, info: describe(exe), done, skipped: ex.skipped };
   } catch (e) {
+    undo.abort();
     progress('');
     return { ok: false, error: friendly(e) };
   }
@@ -475,9 +501,10 @@ ipcMain.handle('exe:restoreBackup', async (_e, exe) => {
   });
   if (r.response !== 0) return { ok: false, canceled: true };
   try {
-    writeFileSafe(exe, fs.readFileSync(backup));
+    undo.begin(exe); writeFileSafe(exe, fs.readFileSync(backup)); undo.commit();
     return { ok: true, info: describe(exe) };
   } catch (e) {
+    undo.abort();
     return { ok: false, error: friendly(e) };
   }
 });
@@ -507,6 +534,17 @@ function databaseExes(exe) {
   return out;
 }
 
+// a quick look before the full one: an exe with 20 or more names that this database does not have was not made for it
+function mayFit(bytes, db) {
+  const have = {}; let miss = 0;
+  for (const s of dbn.exeNames(bytes).slots) {
+    if (s.unknown) continue;
+    const rows = have[s.table] || (have[s.table] = new Set(db[s.table].rows.map(r => (r.name || '').toLowerCase())));
+    if (!s.now.some(n => rows.has(n.toLowerCase())) && ++miss >= 20) return false;
+  }
+  return true;
+}
+
 function analyseNames(exe) {
   const dd = dataDir(exe);
   if (!dd) return { ok: false, error: 'No Data folder next to this exe.' };
@@ -523,8 +561,9 @@ function analyseNames(exe) {
     if (a.missing || a.ours) {
       const orig = dbc.restoreOriginal(buf);
       restorable = sha256(orig) === sy.PRISTINE_SHA256;
-      if (restorable) for (const p of dbc.list()) if (dbn.analyse(dbc.build(orig, p.id), db, []).missing === 0) dbcode.push(p);
+      if (restorable) for (const p of dbc.list()) if (mayFit(dbc.build(orig, p.id), db) && dbn.analyse(dbc.build(orig, p.id), db, []).missing === 0) dbcode.push(p);
     }
+    dbcode.sort((x, y) => (x.id < y.id ? 1 : -1));   // the newer version of the same database first
     const written = dbn.exeNames(buf).slots.filter(s => s.changed).length;
     // this exe already holds code the tool does not know (a database's maker, e.g. Saturn's exe): the names
     // it seems to miss may be found another way by that code, and writing names into it can break it
@@ -576,32 +615,31 @@ ipcMain.handle('names:apply', async (_e, exe, picks, restore) => {
     const backup = exe + BACKUP_SUFFIX;
     let backupMade = null;
     if (!fs.existsSync(backup)) { fs.copyFileSync(exe, backup); backupMade = backup; }
-    writeFileSafe(exe, r.bytes);
+    undo.begin(exe); writeFileSafe(exe, r.bytes); undo.commit();
     return { ok: true, backupMade, names: analyseNames(exe), info: describe(exe) };
-  } catch (e) { return { ok: false, error: friendly(e) }; }
+  } catch (e) { undo.abort(); return { ok: false, error: friendly(e) }; }
 });
 
-// The exe of an old database, built from the user's exe (set back to the original) with the user's patches.
 // The exe of a database made from the user's exe: from the exe that comes with the database (its maker's
 // code as it is now), or else from the changes the tool carries; then the user's patches on top.
 // src: { exe: path of the database's own exe } or { id: stored changes }
+function databaseExe(exe, buf, src) {
+  const user = plan.describeExe(buf);
+  if (src.exe) {
+    const base = dbc.fromMakerExe(u8(fs.readFileSync(src.exe))), name = path.basename(src.exe);
+    if (!sy.isV3968(base)) throw new Error(name + ' is not a cm0102.exe 3.9.68 build.');
+    return { base, title: name, from: name, user };
+  }
+  const p = dbc.load(src.id), orig = dbc.restoreOriginal(buf);
+  if (sha256(orig) !== sy.PRISTINE_SHA256) throw new Error('This exe has changes the tool does not know, so the original exe cannot be got back from it. Choose the untouched cm0102.exe 3.9.68 (or its backup) and try again.');
+  const base = dbc.build(orig, src.id);
+  if (sha256(base) !== p.sha256) throw new Error('Building the exe of ' + p.title + ' did not give the maker\'s exe.');
+  return { base, title: p.title, from: p.from + ' (kept in the tool)', user };
+}
 ipcMain.handle('dbcode:make', async (_e, exe, src) => {
   try {
     const buf = u8(fs.readFileSync(exe));
-    const user = plan.describeExe(buf);
-    let base, title, from;
-    if (src.exe) {
-      base = dbc.fromMakerExe(u8(fs.readFileSync(src.exe)));
-      if (!sy.isV3968(base)) return { ok: false, error: path.basename(src.exe) + ' is not a cm0102.exe 3.9.68 build.' };
-      title = path.basename(src.exe); from = path.basename(src.exe);
-    } else {
-      const p = dbc.load(src.id);
-      const orig = dbc.restoreOriginal(buf);
-      if (sha256(orig) !== sy.PRISTINE_SHA256) return { ok: false, error: 'This exe has changes the tool does not know, so the original exe cannot be got back from it. Choose the untouched cm0102.exe 3.9.68 (or its backup) and try again.' };
-      base = dbc.build(orig, src.id);
-      if (sha256(base) !== p.sha256) return { ok: false, error: 'Building the exe of ' + p.title + ' did not give the maker\'s exe.' };
-      title = p.title; from = p.from + ' (kept in the tool)';
-    }
+    const { base, title, from, user } = databaseExe(exe, buf, src);
     const r = dbc.withUserPatches(base, user);
     const stops = r.problems.filter(p => p.level === 'stop');
     if (stops.length) return { ok: false, error: 'Patch check: the exe made this way would crash the game, so nothing was written.\n\n' + stops.map(p => p.text).join('\n') };
@@ -617,8 +655,72 @@ ipcMain.handle('dbcode:make', async (_e, exe, src) => {
     const backup = exe + BACKUP_SUFFIX;
     let backupMade = null;
     if (!fs.existsSync(backup)) { fs.copyFileSync(exe, backup); backupMade = backup; }
-    writeFileSafe(exe, r.bytes);
+    undo.begin(exe); writeFileSafe(exe, r.bytes); undo.commit();
     return { ok: true, title, done: r.done, skipped: [...r.skipped, ...r.leftOut], backupMade, info: describe(exe) };
+  } catch (e) { undo.abort(); return { ok: false, error: friendly(e) }; }
+});
+
+// ---------------------------------------------------------------- Check And Fix
+function solveCtx(exe, info) {
+  const ctx = { historyYear: null, birthYear: solver.birthYear(info.data && info.data.births), backupGood: false };
+  try {
+    const f = info.data && info.data.folder && findFile(info.data.folder, 'club_comp_history.dat');
+    if (f) ctx.historyYear = solver.historyYear(u8(fs.readFileSync(f)));
+    if (info.backup) { const b = plan.describeExe(u8(fs.readFileSync(info.backup))); ctx.backupGood = b.ok && !b.problems.some(p => p.level === 'stop'); }
+  } catch (e) { /* no advice from it */ }
+  return ctx;
+}
+function findProblems(exe) {
+  const info = describe(exe);
+  if (!info.ok) return { info, names: null, list: [] };
+  const names = info.data.folder ? analyseNames(exe) : null;
+  return { info, names, list: solver.problems(info, names, solveCtx(exe, info)) };
+}
+ipcMain.handle('solve:list', (_e, exe) => { const r = findProblems(exe); return { names: r.names, list: r.list }; });
+// picks: { problem id: way id }. All of them are worked out on a copy, shown once, and written as one change.
+ipcMain.handle('solve:apply', async (_e, exe, picks) => {
+  try {
+    const { info, names, list } = findProblems(exe), before = u8(fs.readFileSync(exe));
+    if (!info.ok) return { ok: false, error: info.error };
+    let buf = Uint8Array.from(before); const notes = [];
+    const chosen = list.map(p => [p, picks[p.id]]).filter(([p, w]) => p.ways.some(x => x.id === w) && !['leave', 'hand', 'open'].includes(w)).map(x => x[1]);
+    const order = (w) => ['backup', 'make:', 'out:', 'whole', 'write', 'start:'].findIndex(k => w.startsWith(k));
+    for (const w of chosen.sort((a, b) => order(a) - order(b))) {
+      if (w === 'backup') { buf = u8(fs.readFileSync(info.backup)); notes.push('The backup of the exe is back.'); continue; }
+      if (w.startsWith('make:')) {
+        const [, kind] = w.split(':'), src = w.slice(6 + kind.length), m = databaseExe(exe, before, kind === 'exe' ? { exe: src } : { id: src }), r = dbc.withUserPatches(m.base, m.user);
+        buf = r.bytes; notes.push('The exe has the code of ' + m.from + '.');
+        if (r.done.length) notes.push('Your patches on it: ' + r.done.join(', ') + '.');
+        if (r.skipped.length || r.leftOut.length) notes.push('Not possible on it: ' + [...r.skipped, ...r.leftOut].join(', '));
+        continue;
+      }
+      if (w === 'write') {
+        const pick = {}; for (const s of names.slots) if (s.pick && s.writable) pick[s.i] = s.pick.name;
+        buf = dbn.writeNames(buf, pick).bytes; notes.push(Object.keys(pick).length.toLocaleString('en-US') + ' names of this database go into the exe.'); continue;
+      }
+      const r = solver.exeStep(buf, w); buf = r.bytes; notes.push(r.note);
+    }
+    if (Buffer.compare(Buffer.from(before), Buffer.from(buf)) === 0) return { ok: true, same: true, info, notes };
+    const bad = plan.describeExe(buf).problems.filter(p => p.level === 'stop');
+    if (bad.length) return { ok: false, error: 'Patch check: these changes would leave code that crashes the game, so nothing was written.\n\n' + bad.map(p => p.text).join('\n') };
+    const q = await ask({ type: info.bosman ? 'warning' : 'question', message: 'Write these changes?', detail: notes.join('\n')
+      + (info.bosman ? '\n\nThis cm0102.exe belongs to CM 01-02 Bosman Edition, which starts only with the untouched exe.' : '') + '\n\nEverything goes in as one change: Undo The Last Change takes all of it back.', buttons: ['Write Them', 'Cancel'], defaultId: info.bosman ? 1 : 0, cancelId: 1 });
+    if (q.response !== 0) return { ok: false, canceled: true };
+    const backup = exe + BACKUP_SUFFIX; let backupMade = null;
+    if (!fs.existsSync(backup)) { fs.copyFileSync(exe, backup); backupMade = backup; }
+    undo.begin(exe); writeFileSafe(exe, buf); undo.commit();
+    return { ok: true, info: describe(exe), notes, backupMade };
+  } catch (e) { undo.abort(); return { ok: false, error: friendly(e) }; }
+});
+ipcMain.handle('undo:last', async (_e, exe) => {
+  try {
+    if (!undo.has(exe)) return { ok: false, error: 'There is no change to undo for this exe.' };
+    const l = undo.look();
+    const q = await ask({ type: l.changed.length ? 'warning' : 'question', message: 'Undo the last change?', detail: 'These files go back to what they were before it:\n' + l.files.map(f => path.basename(f)).slice(0, 12).join(', ') + (l.files.length > 12 ? ' (' + l.files.length + ')' : '')
+      + (l.changed.length ? '\n\nChanged since then by something else, that change is lost too:\n' + l.changed.map(f => path.basename(f)).join(', ') : ''), buttons: ['Undo', 'Cancel'], defaultId: l.changed.length ? 1 : 0, cancelId: 1 });
+    if (q.response !== 0) return { ok: false, canceled: true };
+    undo.back((f, b) => writeFileSafe(f, b));
+    return { ok: true, info: describe(exe) };
   } catch (e) { return { ok: false, error: friendly(e) }; }
 });
 

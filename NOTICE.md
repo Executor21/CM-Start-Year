@@ -1,33 +1,14 @@
 # Notices
+The code of CM Start Year is by Executor21, under the MIT licence (see LICENSE). The parts below are by others. They keep their own licence and are not covered by ours.
 
-CM Start Year code: MIT licence, Executor21.
+## Parts with a licence
+- **CM 01-02 Bosman Edition** by maxevans60 (https://github.com/maxevans60/cm0102-bosman-edition), [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0): its table of key names was the guide to the names that the game looks up (src/cm0102-core/exe/data/names.json). Not for sale.
+  Required Notice: Copyright (c) 2026 Max Evans (https://github.com/maxevans60/cm0102-bosman-edition)
 
-The exe sites and fixes of the start year come from the "Change Start Year" option of CM0102Patcher 2.33
-by Nick (https://github.com/nckstwrt/CM0102Patcher), with credit there to Tapani, JohnLocke, Saturn, xeno,
-MadScientist and the champman0102.co.uk community. `data/patches.json` holds hex patches copied from its
-Patcher.cs.
+## Parts without a licence, by their authors
+- **CM0102Patcher 2.33** by Nick (https://github.com/nckstwrt/CM0102Patcher), with credit there to Tapani, JohnLocke, Saturn, xeno, MadScientist and the champman0102.co.uk community: the places in the exe and the fixes of the start year, the options, screen resolution, NO-CD, Data date shift and picture resizing (Patcher.cs, PatcherForm.cs, YearChanger.cs, ResolutionChanger.cs, NoCDPatch.cs, RGNConverter.cs, NamePatcher.cs, Misc Patches).
+- **Extra patches** "Assistant Pick IX Button", "Find Player Search - School - PA180U19 / PA180U21" and "Load All Competitions", by their authors (data/external/).
+- **The makers of the databases** CM 65-66 (v.33 and v3), CM 70-71 v3, CM 77-78 (v14 and v3) and CM 84-85 (champman0102 community): what they changed in cm0102.exe (data/dbcode/), taken from the exes that come with those databases. All credit for it goes to them.
 
-Championship Manager 01/02 is a trademark of its owners. cm0102.exe is not included. `data/original.json`
-holds only the few hundred original bytes at the places a start-year change writes, so the change can be undone.
-
-From 1.1.0: the options, screen resolution (`data/resolution.json`), NO-CD, Data date shift and picture
-resizing follow CM0102Patcher 2.33 (PatcherForm.cs, ResolutionChanger.cs, NoCDPatch.cs, YearChanger.cs,
-RGNConverter.cs). `data/misc-makeexerequireadmin.json` is its Misc Patches/MakeExeRequireAdmin.patch.
-`data/external.json` holds the bytes of the third-party patches "Assistant Pick IX Button",
-"Find Player Search - School - PA180U19 / PA180U21" and "Load All Competitions", by their authors
-(the .patch files are in `data/external/`).
-
-From 1.4.0 ("Database names"): `data/names.json` holds, from the original cm0102.exe 3.9.68 and its Data folder,
-the names the game looks up at load (the list of CM Database Tool 3.0.18, made with the key table of the
-CM 01/02 Bosman Edition source by maxevans60, GPL-3: only the names and their places are used, no code),
-the places in the exe that point at them, and the names of the original database (used to see which row
-of another database took an original row's place).
-
-1.6.0: data/pristine.json holds bytes of the original cm0102.exe 3.9.68 only at the places this tool can
-write (tools/build-pristine.js); data/patchrel.json lists the jump places inside CM0102Patcher's and the
-.patch files' code pieces (tools/build-rel.py).
-
-1.7.0: data/dbcode/ holds the changes that the makers of the CM 65-66 v.33, CM 70-71 v3, CM 77-78 v14 and
-CM 84-85 databases (champman0102 community) made to cm0102.exe for their databases, taken from the exes
-that come with those databases (CM65-66 Normal.exe, CM 197071 Normal.exe, cm77 Normal.exe,
-cm77 - Fast 2 Points.exe, cm84 - Normal.exe). All credit for them goes to those makers.
+## From the game
+Championship Manager 01/02 is a trademark of its owners. cm0102.exe is not included. original.json and pristine.json hold its original bytes only at the places that this tool can write, so that a change can be undone; names.json holds the names that the game looks up at load.

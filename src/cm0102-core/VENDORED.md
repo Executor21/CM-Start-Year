@@ -1,4 +1,4 @@
-# cm0102-core 2.8.0
+# cm0102-core 3.2.0
 
 This folder is a copy of the shared library cm0102-core (exe). Do not edit it here:
 change the library and run `node scripts/vendor.mjs <app folder> exe` again.

@@ -9,10 +9,15 @@ function season(y) { return y + '/' + String(y + 1).slice(2); }
 function yearValue() { const v = Number($('year').value); return Number.isInteger(v) ? v : NaN; }
 function mode() { return document.querySelector('input[name=mode]:checked').value; }
 function school() { const r = document.querySelector('input[name=school]:checked'); return r ? r.value : ''; }
-function setTheme(t) { document.documentElement.dataset.theme = t; window.api.setSettings({ theme: t }); }
-function showModal(html) { $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); $('modalOk').focus(); }
+function picked(id, v) { for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === v); }
+function setTheme(t) { document.documentElement.dataset.theme = t; picked('pTheme', t); window.api.setSettings({ theme: t }); }
+function setLang(l) { I18N.set(l); picked('pLang', l); window.api.setSettings({ lang: l }); }
+function showModal(html, guide) { $('modalBody').innerHTML = html; $('modalBody').parentElement.classList.toggle('guide', !!guide); $('modal').classList.remove('hidden'); $('modalOk').focus(); }
 $('modalOk').addEventListener('click', () => $('modal').classList.add('hidden'));
-function status(html, cls) { $('status').className = 'status ' + (cls || ''); $('status').innerHTML = html; }
+// the last result stands next to the buttons that made it: in Check And Fix, or at the bottom
+function status(html, cls, top) {
+  for (const id of ['status', 'fixMsg']) { const on = (id === 'fixMsg') === !!top; $(id).className = 'status ' + (cls || ''); $(id).innerHTML = on ? html : ''; }
+}
 
 // ------------------------------------------------------------ exe info
 function renderExe() {
@@ -174,7 +179,7 @@ function update() {
   const usable = EXE && EXE.ok;
   $('bApply').disabled = !(usable && (mode() === 'data' ? Number.isInteger(Number($('dataYears').value)) && Number($('dataYears').value) !== 0 : mode() === 'comp' ? Number.isInteger(Number($('compYears').value)) && Number($('compYears').value) !== 0 : valid));
   $('bRevert').disabled = !usable;
-  $('bBackup').disabled = !(EXE && EXE.backup);
+  $('bBackup').disabled = !(EXE && EXE.backup); $('bUndo').disabled = !(EXE && EXE.canUndo);
   const dataMode = mode() === 'data' || mode() === 'comp';
   const yearFixed = dataMode || !!(usable && EXE.yearBlocked);
   $('year').disabled = yearFixed; $('bMinus').disabled = yearFixed; $('bPlus').disabled = yearFixed;
@@ -222,25 +227,69 @@ const KIND = { club: 'Club', comp: 'Competition', nation: 'Nation', award: 'Awar
 const SURE = new Set(['ref', 'same']);
 const CHECK = new Set(['near', 'guess']);
 async function loadNames() {
-  NAMES = null; renderNames();
-  if (!EXE || !EXE.ok || !EXE.data || !EXE.data.folder) return;
-  $('namesInfo').textContent = 'Checking the names of the database...';
-  const path = EXE.path;
-  const r = await window.api.analyseNames(path);
-  if (!EXE || EXE.path !== path) return;
-  NAMES = r; renderNames();
+  NAMES = null; FIX = null; renderNames(); renderFix();
+  if (!EXE || !EXE.ok) return;
+  if (EXE.data && EXE.data.folder) $('namesInfo').textContent = 'Checking the names of the database...';
+  const path = EXE.path, my = ++fixSeq;
+  const r = await window.api.problems(path);
+  if (my !== fixSeq || !EXE || EXE.path !== path) return;
+  NAMES = r.names; renderNames();
+  FIX = r.list; PICKS = Object.fromEntries(FIX.map(p => [p.id, p.recommended])); renderFix();
+}
+
+// ------------------------------------------------------------ check and fix
+let FIX = null, PICKS = {}, fixSeq = 0;      // solve:list result, the way chosen for each problem
+const LEVEL = { stop: ['bad', 'Stops The Game'], warn: ['part', 'Warning'], tip: ['off', 'Suggestion'] };
+const works = (w) => !['leave', 'hand', 'open'].includes(w);
+function renderFix() {
+  const top = $('fixTop'), body = $('fixBody'), count = $('fixCount'), n = FIX ? FIX.filter(p => p.level !== 'tip').length : 0;
+  count.textContent = n; count.classList.toggle('hidden', !n); top.className = '';
+  if (!EXE || !EXE.ok) { top.innerHTML = '<span class="muted">Choose the game\'s cm0102.exe.</span>'; body.innerHTML = ''; return; }
+  if (!FIX) { top.innerHTML = '<span class="muted">Checking the exe and the database...</span>'; body.innerHTML = ''; return; }
+  if (!FIX.length) { top.innerHTML = '<span class="ok">Everything is in order.</span>'; body.innerHTML = ''; return; }
+  const auto = FIX.filter(p => works(p.recommended)).length, hand = FIX.some(p => p.recommended === 'hand' || p.recommended === 'open');
+  const same = FIX.every(p => PICKS[p.id] === p.recommended), any = Object.values(PICKS).some(works);
+  top.className = 'advice';
+  top.innerHTML = '<b>Recommended</b><p><span>' + (auto ? auto + ' of ' + FIX.length + ' findings are put right in one go with the ways that are marked.' : hand ? 'What is left needs you.' : 'What is left does no harm.') + '</span></p>'
+    + (any ? '<button id="bFixAll" class="btn def">' + (same ? 'Do All Recommended' : 'Do What Is Chosen') + '</button> ' : '') + (same ? '' : '<button id="bFixBack" class="btn">Choose The Recommended Again</button>');
+  body.innerHTML = FIX.map(p => '<div class="problem"><b>' + esc(p.title) + '</b> <span class="pill ' + LEVEL[p.level][0] + '">' + LEVEL[p.level][1] + '</span><div class="muted">' + esc(p.text) + '</div>'
+    + p.ways.map(o => '<label class="way' + (o.id === p.recommended ? ' rec' : '') + '"><input type="radio" name="' + esc('w ' + p.id) + '" data-id="' + esc(p.id) + '" value="' + esc(o.id) + '"' + (PICKS[p.id] === o.id ? ' checked' : '') + '><b>' + esc(o.label) + '</b>' + (o.id === p.recommended ? ' <span class="pill on">Recommended</span>' : '') + '<div class="muted small">' + esc(o.text) + '</div></label>'
+      + (o.id === 'open' && PICKS[p.id] === 'open' ? '<button class="btn openList">Open The List…</button>' : '')).join('') + '</div>').join('');
+  const go = $('bFixAll'), back = $('bFixBack');
+  if (go) go.addEventListener('click', doFix);
+  if (back) back.addEventListener('click', () => { PICKS = Object.fromEntries(FIX.map(p => [p.id, p.recommended])); renderFix(); });
+  body.querySelectorAll('.openList').forEach(b => b.addEventListener('click', openNames));
+  body.querySelectorAll('input[type=radio]').forEach(i => i.addEventListener('change', () => { PICKS[i.dataset.id] = i.value; renderFix(); }));
+}
+async function doFix() {
+  $('bFixAll').disabled = true;
+  const r = await window.api.solve(EXE.path, PICKS);
+  if (r.canceled) { renderFix(); return; }
+  if (!r.ok) { status(esc(r.error), 'err', true); renderFix(); return; }
+  EXE = r.info; renderExe(); loadNames();
+  if (r.same) { status('Nothing to change: the exe and the Data folder already are like this.', 'ok', true); return; }
+  status('<b>Done.</b><ul>' + r.notes.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' + (r.backupMade ? 'Backup of the exe as it was: ' + esc(r.backupMade.split(/[\\/]/).pop()) + '<br>' : '') + 'Start a new game: a saved game keeps what it began with.', 'ok', true);
+}
+async function undoLast() {
+  if (!EXE) return;
+  const r = await window.api.undo(EXE.path);
+  if (r.canceled) return;
+  if (!r.ok) { status(esc(r.error), 'err'); return; }
+  EXE = r.info; renderExe(); loadNames();
+  status('The last change was undone.', 'ok');
 }
 function renderNames() {
   const box = $('namesInfo');
   $('bNames').disabled = true; $('bNamesOrig').disabled = true;
   if (!EXE || !EXE.ok) { box.innerHTML = ''; return; }
   if (!EXE.data || !EXE.data.folder) { box.innerHTML = '<span class="warn">No Data folder next to this exe.</span>'; return; }
-  if (!NAMES) return;
+  if (!NAMES) { box.innerHTML = ''; return; }
   if (!NAMES.ok) { box.innerHTML = '<span class="err">' + esc(NAMES.error) + '</span>'; return; }
   const L = [];
   if (!NAMES.readable) { box.innerHTML = '<span class="warn">The names in this exe cannot be read (it is not built like CM 3.9.68), so they cannot be checked or fixed.</span>'; return; }
+  const already = NAMES.makerExe && (NAMES.own || []).some(x => x.missing === NAMES.missing);   // this exe is the maker's own already
   if (!NAMES.missing) L.push('<span class="ok">The database has all ' + NAMES.total.toLocaleString() + ' names the exe looks for when the game loads.</span>');
-  else if (NAMES.makerExe && !(NAMES.own || []).length) L.push('<span class="warn"><b>This exe already has its maker\'s code</b></span> (another tool or the maker of a database changed the game\'s code, like Saturn\'s exe). '
+  else if (NAMES.makerExe && (!(NAMES.own || []).length || already)) L.push('<span class="warn"><b>This exe already has its maker\'s code</b></span> (another tool or the maker of a database changed the game\'s code, like Saturn\'s exe). '
     + 'The tool reads ' + NAMES.missing.toLocaleString() + ' of ' + NAMES.total.toLocaleString() + ' names as missing, but that code may find them another way. <b>If this exe came with this database, use it as it is</b>: "Fix names" can make it crash. '
     + 'To add your patches: rename it (for example "cm0102 saturn.exe"), put your own cm0102.exe in its place and open that one; then "Make it from cm0102 saturn.exe" appears here.');
   else L.push('<span class="warn">The database has no row for ' + NAMES.missing.toLocaleString() + ' of the ' + NAMES.total.toLocaleString() + ' names the exe looks for.</span> The game would stop with "index.cpp 5809". "Fix names" writes the names of this database into the exe.');
@@ -248,7 +297,7 @@ function renderNames() {
   // changes the tool carries
   // the database's own exe: the one whose names all fit, else any that comes with it (Saturn's exe looks for
   // some names its database does not have and still is the exe the database works with)
-  const ownAll = (NAMES.missing || NAMES.ours) ? (NAMES.own || []) : [];
+  const ownAll = (NAMES.missing || NAMES.ours) && !already ? (NAMES.own || []) : [];
   const ownFit = ownAll.filter(x => x.missing === 0).length ? ownAll.filter(x => x.missing === 0) : ownAll;
   const sources = ownFit.length ? ownFit.map(x => ({ exe: x.path, label: x.name })) : (NAMES.dbcode || []).map(x => ({ id: x.id, label: x.title + ' (kept in the tool)' }));
   const known = sources;
@@ -537,11 +586,20 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape' && !$('namesDlg').classList.contains('hidden')) $('namesDlg').classList.add('hidden');
 });
 
+const GUIDE = [
+  ['Change The Start Year', ['Choose the cm0102.exe of your game and write the year.', 'Only The Start Year is right for a database of that season. The second choice moves the dates of people and winners too, so a database of 2001 can start in another year.', 'Press Apply and start a new game: a saved game keeps the year it began with.', 'Close the game first: Windows does not let anyone change an exe that is running.']],
+  ['Check And Fix', ['Looks at the exe and at its database: names that are missing, the code of the maker of an old database, a start year that is not whole, a patch that does not suit an old season. Every problem has its ways out, and one is marked Recommended. Do All Recommended does them in one go.']],
+  ['Go Back', ['Undo Last Change puts the exe and the Data files back as they were before the last change. Restore Exe Backup brings back the exe from before the first change.']],
+  ['Good To Know', ['Works only with the original exe, version 3.9.68. The launcher of CM 01-02 Bosman Edition does not start a changed exe.', 'Put the exe that comes with an old database next to yours, under another name: this tool then takes the code of its maker from it.']],
+];
+const showGuide = () => showModal('<div class="guideText">' + GUIDE.map(([h, l]) => '<h3>' + h + '</h3>' + l.map(t => '<div>' + esc(t) + '</div>').join('')).join('') + '</div>', true);
+
 async function init() {
   window.api.onAsk(showAsk);
   INFO = await window.api.info();
   const s = await window.api.getSettings();
-  if (s.theme) document.documentElement.dataset.theme = s.theme;
+  document.documentElement.dataset.theme = s.theme === 'light' ? 'light' : 'dark'; picked('pTheme', s.theme === 'light' ? 'light' : 'dark');
+  I18N.set(s.lang); picked('pLang', I18N.lang());
   if (typeof s.titles === 'boolean') $('titles').checked = s.titles;
   $('year').min = INFO.min; $('year').max = INFO.max; $('year').value = INFO.base;
   for (const sp of INFO.speeds) { const o = document.createElement('option'); o.value = String(sp.value); o.textContent = sp.label; $('speed').appendChild(o); }
@@ -566,6 +624,10 @@ async function init() {
   $('bRevert').addEventListener('click', () => { fillForm(); status(''); });
   $('bSuggested').addEventListener('click', suggested);
   $('bBackup').addEventListener('click', restoreBackup);
+  $('bUndo').addEventListener('click', undoLast);
+  $('bHelp').addEventListener('click', showGuide);
+  for (const b of $('pTheme').children) b.addEventListener('click', () => setTheme(b.dataset.v));
+  for (const b of $('pLang').children) b.addEventListener('click', () => setLang(b.dataset.v));
   $('bNames').addEventListener('click', openNames);
   $('bNamesOrig').addEventListener('click', originalNames);
   $('namesCancel').addEventListener('click', () => $('namesDlg').classList.add('hidden'));
@@ -577,11 +639,17 @@ async function init() {
   window.api.onMenu((a) => {
     if (a === 'open') choose();
     else if (a === 'openFolder') { if (EXE) window.api.openFolder(EXE.path); }
+    else if (a === 'undo') undoLast();
+    else if (a === 'restore') { if (EXE && EXE.backup) restoreBackup(); }
+    else if (a === 'rescan') { if (EXE) loadExe(EXE.path); }
+    else if (a === 'guide') showGuide();
+    else if (a === 'langEn') setLang('en');
+    else if (a === 'langEl') setLang('el');
     else if (a === 'themeDark') setTheme('dark');
     else if (a === 'themeLight') setTheme('light');
     else if (a === 'about') showModal('<b>CM Start Year</b><br>Version ' + esc(INFO.version) + '<br><br>Start year and CM0102Patcher options for Championship Manager 01/02 (cm0102.exe 3.9.68).<br><br>'
       + 'The exe changes are those of CM0102Patcher by Nick (with work by Tapani, Saturn, xeno and the champman0102.co.uk community). '
-      + 'Extra patches: Assistant Pick IX, Find Player Search - School, Load All Competitions, Allow Very Young Players, Allow Young And Old (staff), by their authors (CM0102Patcher Misc Patches). Allow Very Old Players: this tool.<br>Database names: the list of names the game looks up comes from CM Database Tool (made with the key table of the CM 01/02 Bosman Edition source).<br><br>Free and open source software (MIT license): everyone can take the code.<br><a href="https://github.com/Executor21/CM-Start-Year" target="_blank">github.com/Executor21/CM-Start-Year</a><br><br>\u00a9 2026 Executor21');
+      + 'Extra patches: Assistant Pick IX, Find Player Search - School, Load All Competitions, Allow Very Young Players, Allow Young And Old (staff), by their authors (CM0102Patcher Misc Patches). Allow Very Old Players: this tool.<br>Database names: the list of names the game looks up comes from CM Database Tool (made with the key table of the CM 01/02 Bosman Edition source).<br><br>Free and open source software (MIT license): everyone can take the code.<br>Parts of CM 01-02 Bosman Edition (maxevans60): PolyForm Noncommercial, not for sale.<br><a href="https://github.com/Executor21/CM-Start-Year" target="_blank">github.com/Executor21/CM-Start-Year</a><br><br>\u00a9 2026 Executor21');
   });
   if (s.exe) await loadExe(s.exe);
   update();

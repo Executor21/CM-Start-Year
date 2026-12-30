@@ -9,12 +9,21 @@
 <body>
 <main>
   <section class="box">
-    <h2>Game exe</h2>
+    <h2 class="withPicks"><span>Game Exe</span><button id="bHelp" class="btn tiny">How To Use</button>
+      <span class="pick" id="pTheme"><button data-v="dark" title="Dark Theme">Dark</button><button data-v="light" title="Light Theme">Light</button></span>
+      <span class="pick notr" id="pLang"><button data-v="en" title="English">EN</button><button data-v="el" title="Ελληνικά">ΕΛ</button></span></h2>
     <div class="row">
       <input id="exePath" type="text" readonly placeholder="Choose the game's cm0102.exe (version 3.9.68)">
       <button id="bChoose" class="btn def">Choose…</button>
     </div>
     <div id="exeInfo" class="info"></div>
+  </section>
+
+  <section class="box">
+    <h2>Check And Fix <span id="fixCount" class="count hidden"></span></h2>
+    <div id="fixMsg" class="status"></div>
+    <div id="fixTop"></div>
+    <div id="fixBody"></div>
   </section>
 
   <section class="box">
@@ -87,6 +96,7 @@
       <button id="bApply" class="btn def big" disabled>Apply</button>
       <button id="bRevert" class="btn" disabled title="Show again what the exe has now">Undo my ticks</button>
       <span class="grow"></span>
+      <button id="bUndo" class="btn" disabled title="Put back the exe and the Data files as they were before the last change">Undo Last Change</button>
       <button id="bBackup" class="btn" disabled title="Put back the exe as it was before the first change">Restore exe backup</button>
     </div>
     <div id="progress" class="muted"></div>
@@ -111,6 +121,8 @@
 <div id="ask" class="hidden"><div class="dlg ask"><div class="askHead"><span id="askIcon" class="askIcon"></span><span id="askMsg"></span></div><div id="askDetail" class="askDetail"></div><div id="askButtons" class="actions"></div></div></div>
 <script src="titlecase.js"></script>
 <script src="longlist.js"></script>
+<script src="lang_el.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

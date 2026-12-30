@@ -1,6 +1,11 @@
-# CM Start Year 2.9
+# CM Start Year 3.0
 
 Start year and CM0102Patcher options for Championship Manager 01/02 (`cm0102.exe` 3.9.68). Windows, portable exe.
+
+## Check And Fix (3.0)
+Everything that is wrong with the open exe and its database, each with its ways out and one marked Recommended; Do All Recommended writes them as one change (`src/core/solve.js`). Undo Last Change puts back the exe and the Data files of the last change (`src/core/undo.js`, copies in the settings folder of the app).
+The year of a database is taken from the exe that comes with it, when that is next to yours. Without it, it is read from the winners of its leagues, and offered only when the ages of the players agree: look if it is right.
+English and Greek (`src/renderer/lang_el.js`).
 
 ## Start year
 - **Only the start year** (default): only `cm0102.exe` changes (the same exe changes as CM0102Patcher's year change, with its Euro / World Cup fixes). No date is moved and the Data folder is not changed. If CM0102Patcher's date-shift code is in the exe, it is taken out.
@@ -73,8 +78,8 @@ there.
 
 ## The exe of an old database, made from yours (1.7.0)
 The tool carries the changes the makers of four old databases made to cm0102.exe 3.9.68
-(data/dbcode/, made by tools/build-dbcode.js from their exes): CM 65-66 v.33, CM 70-71 v3, CM 77-78 v14
-(and its "2 points for a win" exe) and CM 84-85. When the exe in the game folder does not have the names
+(data/dbcode/, made by tools/build-dbcode.js from their exes): CM 65-66 v.33 and v3, CM 70-71 v3, CM 77-78 v14 and v3
+(v14 also with its "2 points for a win" exe) and CM 84-85. When the exe in the game folder does not have the names
 of the database and one of these fits it (every name found), the "Database names" box offers
 "Make the exe of ...". The tool then:
 1. sets every byte it can change back to the original (data/pristine.json) and checks that this gives the
