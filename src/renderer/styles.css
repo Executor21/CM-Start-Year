@@ -104,3 +104,9 @@ label.check.disabled { opacity:.55; }
 .guideText h3 { margin:12px 0 3px; font:600 13px var(--font); color:var(--hi); }
 .guideText h3:first-child { margin-top:0; }
 #fixMsg:empty { display:none; } #fixMsg { margin-bottom:8px; }
+
+/* what is recommended: the season of the database */
+.recommend { border: 1px solid #2f9e6e; border-radius: 8px; padding: 9px 12px; margin-bottom: 10px; line-height: 1.5; }
+.recommend.hidden { display: none; }
+.recommend .tagok { background: #1f8a5c; color: #fff; border-radius: 9px; padding: 1px 9px; font-size: 12px; margin-right: 4px; }
+.recommend .btn { margin-left: 6px; }

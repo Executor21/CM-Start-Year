@@ -7,7 +7,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cmsy-')), H = {};
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
 process.env.CMSY_TEST_ANSWER = '0';
 const load = Module._load;
-Module._load = (r, ...a) => r === 'electron' ? { app: { setName() {}, setPath() {}, getPath: () => path.join(tmp, 'user'), getVersion: () => '3.0.0', whenReady: () => ({ then() {} }), on() {} }, BrowserWindow: class {}, Menu: {}, dialog: {}, ipcMain: { handle: (k, f) => { H[k] = f; } }, shell: {} } : load(r, ...a);
+Module._load = (r, ...a) => r === 'electron' ? { app: { setName() {}, setPath() {}, getPath: () => path.join(tmp, 'user'), getVersion: () => '3.1.0', whenReady: () => ({ then() {} }), on() {} }, BrowserWindow: class {}, Menu: {}, dialog: {}, ipcMain: { handle: (k, f) => { H[k] = f; } }, shell: {} } : load(r, ...a);
 require('../main.js');
 Module._load = load;
 const sy = require('../src/cm0102-core/exe/core/startyear'), pt = require('../src/cm0102-core/exe/core/patcher'), solve = require('../src/core/solve'), { UndoStore } = require('../src/core/undo');
@@ -52,7 +52,7 @@ test('old databases: do all recommended, nothing that stops the game is left, on
     const orig = fs.readFileSync(EXE), exe = game(orig, d), { list } = await call('solve:list', exe); assert.ok(list.length, d);
     const r = await call('solve:apply', exe, rec(list)); assert.ok(r.ok, d + ': ' + r.error);
     const left = (await call('solve:list', exe)).list.filter(p => !['hand', 'leave', 'open'].includes(p.recommended)); assert.deepEqual(left, [], d);
-    assert.ok(r.info.year < 2001, d);
+    assert.ok(r.info.year < 2001 || list.some(p => p.recommended === 'hand'), d);   // 94-95, 97-98 and 00-01 do not say their year for sure
     assert.ok((await call('undo:last', exe)).ok); assert.equal(Buffer.compare(fs.readFileSync(exe), orig), 0, d);
   }
 });

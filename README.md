@@ -1,4 +1,4 @@
-# CM Start Year 3.0
+# CM Start Year 3.1
 
 Start year and CM0102Patcher options for Championship Manager 01/02 (`cm0102.exe` 3.9.68). Windows, portable exe.
 
@@ -6,6 +6,10 @@ Start year and CM0102Patcher options for Championship Manager 01/02 (`cm0102.exe
 Everything that is wrong with the open exe and its database, each with its ways out and one marked Recommended; Do All Recommended writes them as one change (`src/core/solve.js`). Undo Last Change puts back the exe and the Data files of the last change (`src/core/undo.js`, copies in the settings folder of the app).
 The year of a database is taken from the exe that comes with it, when that is next to yours. Without it, it is read from the winners of its leagues, and offered only when the ages of the players agree: look if it is right.
 English and Greek (`src/renderer/lang_el.js`).
+
+## The real season of a database (3.1)
+The updates of the community have births moved back to 2001. People of the original game who are in the update too have all moved by the same number of years, and that number gives the season (`src/core/realyear.js`, the births of the original in `src/data/births2001.bin.gz`). No clear answer: the program says so.
+Start years 2005, 2009, 2013, 2017, 2021 and 2025: the exe also gets the 32 real nations of the first World Cup, because the game does not fill the list by itself.
 
 ## Start year
 - **Only the start year** (default): only `cm0102.exe` changes (the same exe changes as CM0102Patcher's year change, with its Euro / World Cup fixes). No date is moved and the Data folder is not changed. If CM0102Patcher's date-shift code is in the exe, it is taken out.

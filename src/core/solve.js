@@ -79,10 +79,11 @@ function problems(info, names, ctx) {
   }
 
   // an old start year that an older version, or another tool, wrote only in part
-  if (!make && !info.yearBlocked && (info.longAgoRight === false || info.seasonsRight === false)) {
+  if (!make && !info.yearBlocked && (info.longAgoRight === false || info.seasonsRight === false || info.firstWorldCupRight === false)) {
     const t = [];
     if (info.longAgoRight === false) t.push('The transfer lists of the computer clubs still have the date of the original game: the game can stop with "transfer_manager..cpp 10691".');
     if (info.seasonsRight === false) t.push(info.year < 1980 ? 'No league match is played before 1980.' : 'Some World Cup qualifiers are not played before 2004.');
+    if (info.firstWorldCupRight === false) t.push('The first World Cup does not have its real nations: the game can stop with "world_cup..cpp 1438".');
     add({ id: 'year', level: 'stop', title: 'The start year ' + info.year + ' is not whole', text: t.join(' '), ways: [
       { id: 'whole', rec: true, label: 'Write the numbers that are missing', text: 'The year stays ' + info.year + '. Start a new game after it: a saved game is not repaired.' }, LEAVE] });
   }
@@ -118,7 +119,7 @@ function exeStep(buf, way) {
     return { bytes: next, note };
   };
   const year = sy.currentYear(buf);
-  if (way === 'whole') return put((b) => { if (!sy.longAgoRight(b)) sy.writeLongAgo(b, year); if (!sy.seasonsRight(b)) sy.writeSeasons(b, year); return b; }, 'The numbers of the start year are whole.');
+  if (way === 'whole') return put((b) => { if (!sy.longAgoRight(b)) sy.writeLongAgo(b, year); if (!sy.seasonsRight(b)) sy.writeSeasons(b, year); if (!sy.firstWorldCupRight(b)) sy.writeFirstWorldCup(b, year); return b; }, 'The numbers of the start year are whole.');
   if (way.startsWith('out:')) { const id = way.slice(4); return put((b) => pt.setExternal(b, id, false), 'Taken out: ' + pt.EXTERNAL[id].label + '.'); }
   if (way.startsWith('start:')) {
     const to = Number(way.slice(6));
