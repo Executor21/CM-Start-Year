@@ -1,5 +1,11 @@
 # Changelog — CM Start Year
 
+## 3.1
+- **The real season of a database is recommended as its start year.** The updates of Nick, Saturn and Tapani hold the players of 2008 to 2026 with births moved back to 2001. The program finds the season from these births, says it, and has a button for it, marked Recommended. When the season cannot be found, it says so and does not guess.
+- **Start in 2005, 2009, 2013, 2017, 2021 or 2025: the first World Cup has its 32 real nations,** with the real holder and host. Before, the game stopped at `world_cup..cpp 1438`, had some nations twice, or took the rest from the start of the alphabet. An exe that got such a start year from an older version is found by Check And Fix and repaired with one button. Start a new game after it: a saved game is not repaired.
+- **Start in 1993:** Greece, Turkey, Finland, Poland, Russia, Croatia, Ireland, Northern Ireland, Wales, Australia and South Korea are on the screen of the leagues again. The exe hid them.
+- Built on cm0102-core 3.7.
+
 ## 3.0
 - **New, Check And Fix:** when an exe is opened, everything that is wrong with it and with its database is in one list, each with its ways out in plain words and one marked Recommended. "Do All Recommended" does them all as one change. It finds: a database that needs the code of its maker, names that are missing, a start year that is not whole, Load All Competitions with an old season, a database of an older season with an exe that starts in 2001, code that jumps into nothing, files that are missing.
 - **New, Undo Last Change** (Ctrl+Z): puts back the exe and the Data files together, as they were before the last change.

@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const sy = require('./src/cm0102-core/exe/core/startyear');
 const pt = require('./src/cm0102-core/exe/core/patcher');
 const plan = require('./src/core/plan');
+const ry = require('./src/core/realyear');
 const ds = require('./src/core/datashift');
 const rgn = require('./src/core/rgn');
 const dbn = require('./src/cm0102-core/exe/core/dbnames');
@@ -173,6 +174,13 @@ function describeData(exe, exeInfo) {
     out.dataYear = exeInfo.dateShift || exeInfo.year === sy.BASE_YEAR ? sy.BASE_YEAR : exeInfo.year;
     out.dataYearFrom = 'guess';
   }
+  // an update of the community: the season its people are really of (core/realyear.js). The dates of birth say how far they are from the real ones, whatever the exe has
+  try {
+    const x = files['staff.dat'] && files['index.dat'] ? ry.birthShift(dd) : null, y = x && x.by ? (out.dataYearFrom === 'marker' ? out.dataYear : sy.BASE_YEAR) + x.by : 0;
+    const own = x && !(out.dataYearFrom === 'marker' && out.dataYear !== sy.BASE_YEAR) ? ry.knownSeason(dd) : 0;
+    if (own) out.season = { year: own, people: x.people, known: true };
+    else if (y > sy.BASE_YEAR && y <= sy.MAX_YEAR) out.season = { year: y, people: x.people };
+  } catch (e) { /* then nothing is recommended */ }
   return out;
 }
 

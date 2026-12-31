@@ -22,7 +22,7 @@ function diff(a, b) { const out = []; for (let i = 0; i < a.length; i++) if (a[i
 
 test('the exe is the original 3.9.68', { skip }, () => {
   assert.strictEqual(crypto.createHash('sha256').update(EXE).digest('hex'), sy.PRISTINE_SHA256);
-  assert.deepStrictEqual(sy.inspect(EXE), { ok: true, year: 2001, dateShift: false, keepHistory: false, longAgoRight: true, seasonsRight: true, titles: { short: '01/02', long: '2001/02' }, size: EXE.length });
+  assert.deepStrictEqual(sy.inspect(EXE), { ok: true, year: 2001, dateShift: false, keepHistory: false, longAgoRight: true, firstWorldCupRight: true, seasonsRight: true, titles: { short: '01/02', long: '2001/02' }, size: EXE.length });
 });
 
 test('writeYear writes exactly what CM0102Patcher 2.33 writes, every year', { skip }, () => {
@@ -188,4 +188,16 @@ test('before 2001 the first season with fixtures and the first qualifiers move w
   const f = plan.patchExe(foreign, { year: 1970, yearMode: 'only', titles: true });
   assert.deepStrictEqual(f.done, []);
   assert.strictEqual(f.skipped.length, 1);
+});
+
+test('a game that starts the summer before a World Cup has the 32 nations of it', { skip: !EXE }, () => {
+  for (const y of [2005, 2009, 2013, 2017, 2021, 2025]) {
+    const b = sy.setStartYear(EXE, y).bytes, list = sy.FIRST_WORLD_CUP[y]; assert.ok(list.length > 10); assert.ok(sy.inspect(b).firstWorldCupRight);
+    for (const [o, h] of list) assert.strictEqual(Buffer.from(b.subarray(o, o + h.length / 2)).toString('hex'), h);
+    assert.strictEqual(b[0x52dfc8] | b[0x52dfc9] << 8, y + 1);   // the year of that World Cup
+    assert.ok(Buffer.from(sy.setStartYear(b, 2001).bytes).equals(Buffer.from(EXE)));
+    // an exe that an older version made gets only what is missing
+    const old = Uint8Array.from(b); for (const [o, h] of list) for (let i = 0; i < h.length / 2; i++) old[o + i] = EXE[o + i]; assert.strictEqual(sy.inspect(old).firstWorldCupRight, false);
+  }
+  for (const y of [2002, 2020, 2022]) assert.strictEqual(sy.FIRST_WORLD_CUP[y], undefined);
 });

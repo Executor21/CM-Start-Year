@@ -30,6 +30,7 @@ function renderExe() {
   L.push('<span class="k">Start year now</span><b>' + EXE.year + '</b> (' + esc(season(EXE.year)) + ')' + (EXE.dateShift ? ' &middot; with CM0102Patcher\'s date-shift code' : '')
     + (EXE.yearBlocked ? '<br><span class="k"></span><span class="warn">The year places of this exe hold other code (another patch or the maker of its database changed them): the start year stays ' + EXE.year + '.</span>' : ''));
   if (EXE.longAgoRight === false && !EXE.yearBlocked) L.push('<span class="k"></span><span class="warn">The transfer lists of the computer clubs still have the date of the original game: with this start year coaches get into the places of players and the game can stop with "transfer_manager..cpp 10691". Apply fixes it.</span>');
+  if (EXE.firstWorldCupRight === false && !EXE.yearBlocked) L.push('<span class="k"></span><span class="warn">The first World Cup of this start year does not have its real nations: the game can stop with "world_cup..cpp 1438". Apply fixes it; then start a new game (a saved game is not repaired).</span>');
   if (EXE.seasonsRight === false && !EXE.yearBlocked) L.push('<span class="k"></span><span class="warn">' + (EXE.year < 1980
     ? 'This exe does not read the fixtures of seasons before 1980: no league match is played until then and the tables stay at zero. The first World Cup qualifiers also have the wrong year. Apply fixes both; then start a new game (a saved game is not repaired).'
     : 'Some World Cup qualifiers still have the year of the original game (2004) and are not played before it. Apply fixes it; then start a new game.') + '</span>');
@@ -172,11 +173,23 @@ function renderAges() {
     + '<br>The game keeps players from ' + lim.pMin + ' to ' + lim.pMax + ' and non-players from ' + lim.sMin + ' to ' + lim.sMax + ' (others get a new date of birth in the same year, so their age stays wrong), and gives the under-21 sides of large nations no stand-in players: a club or side with fewer than 15 players stops a match with "virtual_staff..cpp 195" and "match_eng..cpp 612", then the game crashes. Moving the dates with the year (the second or third choice above) keeps these as in 2001.';
 }
 
+// the season that the database is really of: an update of the community has the dates of 2001
+function renderSeason() {
+  const box = $('seasonTip'), d = EXE && EXE.ok && EXE.data, r = d && d.season, on = !!r && !EXE.yearBlocked && EXE.year !== r.year;
+  box.classList.toggle('hidden', !on); if (!on) { box.innerHTML = ''; return; }
+  box.innerHTML = '<span class="tagok">Recommended</span> <b>Start year ' + r.year + ' (' + esc(season(r.year)) + ').</b> <span>' + (r.known ? 'This is the database of the Bosman Edition for that season. Its dates do not say it: with moved dates everybody is one year younger than he was.' : 'This database is an update for that season with its dates moved back to 2001: ' + r.people.toLocaleString() + ' people of the original database show it.') + ' With 2001 it plays too.</span> <button id="bSeason" class="btn">Use ' + r.year + '</button>';
+  $('bSeason').addEventListener('click', () => {
+    $('year').value = r.year; document.querySelector('input[name=mode][value=patcher]').checked = true;
+    // winners that stand in their real years already (Saturn) must not move with the people
+    const last = d.lastYears && d.lastYears['club_comp_history.dat']; $('keepHistory').checked = Number.isFinite(last) && last > INFO.base + 1 && last >= r.year - 1; update();
+  });
+}
+
 function update() {
   const y = yearValue();
   const valid = INFO && y >= INFO.min && y <= INFO.max;
   $('season').textContent = valid ? season(y) : '';
-  const usable = EXE && EXE.ok;
+  const usable = EXE && EXE.ok; renderSeason();
   $('bApply').disabled = !(usable && (mode() === 'data' ? Number.isInteger(Number($('dataYears').value)) && Number($('dataYears').value) !== 0 : mode() === 'comp' ? Number.isInteger(Number($('compYears').value)) && Number($('compYears').value) !== 0 : valid));
   $('bRevert').disabled = !usable;
   $('bBackup').disabled = !(EXE && EXE.backup); $('bUndo').disabled = !(EXE && EXE.canUndo);

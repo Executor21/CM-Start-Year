@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const text = {
+    'The first World Cup of this start year does not have its real nations: the game can stop with "world_cup..cpp 1438". Apply fixes it; then start a new game (a saved game is not repaired).': 'Το πρώτο Μουντιάλ αυτής της χρονιάς δεν έχει τις πραγματικές του χώρες: το παιχνίδι μπορεί να σταματήσει με "world_cup..cpp 1438". Η Εφαρμογή το διορθώνει. Μετά ξεκίνα νέο παιχνίδι (ένα save δεν διορθώνεται).',
+    'The first World Cup does not have its real nations: the game can stop with "world_cup..cpp 1438".': 'Το πρώτο Μουντιάλ δεν έχει τις πραγματικές του χώρες: το παιχνίδι μπορεί να σταματήσει με "world_cup..cpp 1438".',
     '&File': '&Αρχείο', '&Edit': '&Επεξεργασία', '&View': '&Προβολή', '&Help': '&Βοήθεια', '&Open cm0102.exe…': 'Ά&νοιγμα Του cm0102.exe…', 'Open The Game &Folder': 'Άνοιγμα Του &Φακέλου Του Παιχνιδιού', 'E&xit': 'Έ&ξοδος',
     '&Undo The Last Change': '&Αναίρεση Τελευταίας Αλλαγής', '&Restore The Exe Backup': '&Επαναφορά Του Αντιγράφου Του Exe', '&Check Again': '&Νέος Έλεγχος', '&Dark Theme': '&Σκούρο Θέμα', '&Light Theme': '&Ανοιχτό Θέμα', '&How To Use': '&Πώς Χρησιμοποιείται', '&About ': '&Σχετικά Με Το ',
     'Choose the game\'s cm0102.exe': 'Διάλεξε το cm0102.exe του παιχνιδιού', 'All files': 'Όλα τα αρχεία', 'Dark': 'Σκούρο', 'Light': 'Ανοιχτό', 'Dark Theme': 'Σκούρο Θέμα', 'Light Theme': 'Ανοιχτό Θέμα', 'How To Use': 'Πώς Χρησιμοποιείται',
@@ -78,6 +80,9 @@
   };
   const N = '([\\d.,\\u00a0]+)';
   const patterns = [
+    [/^Start year (\d+) \((\S+)\)\.$/, 'Χρονιά έναρξης $1 ($2).'], [/^Use (\d+)$/, 'Βάλε Το $1'],
+    [/^This is the database of the Bosman Edition for that season\. Its dates do not say it: with moved dates everybody is one year younger than he was\. With 2001 it plays too\.$/, 'Είναι η βάση του Bosman Edition για εκείνη τη σεζόν. Οι ημερομηνίες της δεν το λένε: αν μετακινηθούν, όλοι είναι έναν χρόνο μικρότεροι απ’ ό,τι ήταν. Παίζει και με το 2001.'],
+    [new RegExp('^This database is an update for that season with its dates moved back to 2001: ' + N + ' people of the original database show it\\. With 2001 it plays too\\.$'), 'Η βάση είναι ενημέρωση εκείνης της σεζόν, με τις ημερομηνίες της πίσω στο 2001: το δείχνουν $1 άτομα της αρχικής βάσης. Παίζει και με το 2001.'],
     [/^(\d+) of (\d+) findings are put right in one go with the ways that are marked\.$/, '$1 από $2 ευρήματα διορθώνονται μαζί με τις λύσεις που έχουν την ένδειξη.'],
     [/^Make the exe from (.+) \(kept in the tool\)$/i, 'Το exe φτιάχνεται από το $1 (υπάρχει μέσα στο εργαλείο)'], [/^Make the exe from (.+)$/i, 'Το exe φτιάχνεται από το $1'], [/^The exe has the code of (.+) \(kept in the tool\)\.$/, 'Το exe έχει τον κώδικα του $1 (υπάρχει μέσα στο εργαλείο).'], [/^The exe has the code of (.+)\.$/, 'Το exe έχει τον κώδικα του $1.'],
     [/^Your patches on it: (.+)\.$/, 'Τα patches σου σε αυτό: $1.'], [/^Not possible on it: (.+)$/, 'Δεν γίνονται σε αυτό: $1'],
